@@ -670,12 +670,7 @@ namespace Radar
 
             void drawString(string text, Vector2 location, Vector2 stringImGuiSize, bool drawBackground)
             {
-                float height = 0;
-                if (location.X < currentAreaInstance.GridHeightData[0].Length &&
-                    location.Y < currentAreaInstance.GridHeightData.Length)
-                {
-                    height = currentAreaInstance.GridHeightData[(int)location.Y][(int)location.X];
-                }
+                var height = Helper.GetTerrainHeight(currentAreaInstance.GridHeightData, location);
 
                 var fpos = Helper.DeltaInWorldToMapDelta(
                     location - pPos, -trackingHeight + height);
@@ -910,12 +905,7 @@ namespace Radar
                 }
 
                 // Get terrain height at the POI location
-                float poiHeight = 0;
-                if (gridPos.X < gridHeightData[0].Length &&
-                    gridPos.Y < gridHeightData.Length)
-                {
-                    poiHeight = gridHeightData[(int)gridPos.Y][(int)gridPos.X];
-                }
+                var poiHeight = Helper.GetTerrainHeight(gridHeightData, gridPos);
 
                 var poiFpos = Helper.DeltaInWorldToMapDelta(
                     gridPos - trackingPos, -trackingHeight + poiHeight);
@@ -954,14 +944,7 @@ namespace Radar
                     for (var pi = 1; pi < cachedPath.Count; pi++)
                     {
                         var pt = cachedPath[pi];
-                        float ptHeight = 0;
-                        var ix = (int)pt.X;
-                        var iy = (int)pt.Y;
-                        if (ix >= 0 && ix < gridHeightData[0].Length &&
-                            iy >= 0 && iy < gridHeightData.Length)
-                        {
-                            ptHeight = gridHeightData[iy][ix];
-                        }
+                        var ptHeight = Helper.GetTerrainHeight(gridHeightData, pt);
 
                         var ptFpos = Helper.DeltaInWorldToMapDelta(pt - trackingPos, -trackingHeight + ptHeight);
                         var ptScreen = mapCenter + ptFpos;
@@ -1037,12 +1020,7 @@ namespace Radar
             for (var i = 0; i < locations.Count; i++)
             {
                 var location = locations[i];
-                float height = 0;
-                if (location.X < currentAreaInstance.GridHeightData[0].Length &&
-                    location.Y < currentAreaInstance.GridHeightData.Length)
-                {
-                    height = currentAreaInstance.GridHeightData[(int)location.Y][(int)location.X];
-                }
+                var height = Helper.GetTerrainHeight(currentAreaInstance.GridHeightData, location);
 
                 var fpos = Helper.DeltaInWorldToMapDelta(
                     location - trackingPos, -trackingHeight + height);
@@ -2020,27 +1998,13 @@ namespace Radar
                     (uint)(color.W * 255));
 
                 var startPt = cachedPath[0];
-                float startPtHeight = 0;
-                var sx = (int)startPt.X;
-                var sy = (int)startPt.Y;
-                if (sx >= 0 && sx < gridHeightData[0].Length &&
-                    sy >= 0 && sy < gridHeightData.Length)
-                {
-                    startPtHeight = gridHeightData[sy][sx];
-                }
+                var startPtHeight = Helper.GetTerrainHeight(gridHeightData, startPt);
                 var prevScreen = mapCenter + Helper.DeltaInWorldToMapDelta(startPt - trackingPos, -trackingHeight + startPtHeight);
 
                 for (var pi = 1; pi < cachedPath.Count; pi++)
                 {
                     var pt = cachedPath[pi];
-                    float ptHeight = 0;
-                    var ix = (int)pt.X;
-                    var iy = (int)pt.Y;
-                    if (ix >= 0 && ix < gridHeightData[0].Length &&
-                        iy >= 0 && iy < gridHeightData.Length)
-                    {
-                        ptHeight = gridHeightData[iy][ix];
-                    }
+                    var ptHeight = Helper.GetTerrainHeight(gridHeightData, pt);
 
                     var ptFpos = Helper.DeltaInWorldToMapDelta(pt - trackingPos, -trackingHeight + ptHeight);
                     var ptScreen = mapCenter + ptFpos;
@@ -2066,27 +2030,13 @@ namespace Radar
                     (uint)(color.W * 255));
 
                 var startPt = cachedPath[0];
-                float startPtHeight = 0;
-                var sx = (int)startPt.X;
-                var sy = (int)startPt.Y;
-                if (sx >= 0 && sx < gridHeightData[0].Length &&
-                    sy >= 0 && sy < gridHeightData.Length)
-                {
-                    startPtHeight = gridHeightData[sy][sx];
-                }
+                var startPtHeight = Helper.GetTerrainHeight(gridHeightData, startPt);
                 var prevScreen = mapCenter + Helper.DeltaInWorldToMapDelta(startPt - trackingPos, -trackingHeight + startPtHeight);
 
                 for (var pi = 1; pi < cachedPath.Count; pi++)
                 {
                     var pt = cachedPath[pi];
-                    float ptHeight = 0;
-                    var ix = (int)pt.X;
-                    var iy = (int)pt.Y;
-                    if (ix >= 0 && ix < gridHeightData[0].Length &&
-                        iy >= 0 && iy < gridHeightData.Length)
-                    {
-                        ptHeight = gridHeightData[iy][ix];
-                    }
+                    var ptHeight = Helper.GetTerrainHeight(gridHeightData, pt);
 
                     var ptFpos = Helper.DeltaInWorldToMapDelta(pt - trackingPos, -trackingHeight + ptHeight);
                     var ptScreen = mapCenter + ptFpos;

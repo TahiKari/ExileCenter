@@ -85,6 +85,17 @@ namespace Radar
             return new Vector2((delta.X - delta.Y) * cos, (deltaZ - (delta.X + delta.Y)) * sin);
         }
 
+        internal static float GetTerrainHeight(float[][] grid, Vector2 position)
+        {
+            if (!(position.Y >= 0 && position.Y < grid.Length))
+            {
+                return 0f;
+            }
+
+            var row = grid[(int)position.Y];
+            return row != null && position.X >= 0 && position.X < row.Length ? row[(int)position.X] : 0f;
+        }
+
         private static void UpdateCosSin()
         {
             // Magic number that works with diagnonal length.

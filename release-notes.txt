@@ -1,9 +1,8 @@
-ExileCenter 1.25.1
+ExileCenter 1.25.2
 
-Correction du plugin Windows PlayerBuffBar
+Correction du radar sur la minicarte et la carte ouverte avec Tab.
 
-- L’icône Granite est récupérée depuis la fiche Granite Flask. L’ancienne adresse renvoyait une erreur HTTP 404.
-- Lors d’un rafraîchissement, le plugin conserve les images déjà présentes jusqu’à réception d’une nouvelle image valide. Une erreur réseau ou HTTP laisse les anciennes icônes utilisables.
-- Le bouton de rafraîchissement, les choix d’affichage, la position de la barre et les réglages personnels sont conservés.
+- Une hauteur de terrain manquante ou une position hors de la grille pouvait interrompre le dessin des points d’intérêt, des icônes de terrain et des trajets. Le radar utilise désormais une hauteur de secours pour le point concerné et poursuit le dessin.
+- Les points pour lesquels la hauteur est disponible gardent leur altitude habituelle.
 
-Validation hors jeu : téléchargement réel de l’image WebP et reproduction d’un HTTP 404 avec vérification des fichiers conservés. Le rendu pendant une partie reste à confirmer.
+Validation hors jeu effectuée sur 12 cas. Le rendu en jeu reste à confirmer.
