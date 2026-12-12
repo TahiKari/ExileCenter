@@ -1,6 +1,7 @@
 namespace PlayerBuffBar
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
@@ -15,7 +16,7 @@ namespace PlayerBuffBar
 
         private readonly Dictionary<string, (IntPtr Ptr, int W, int H)> textures = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> pendingDownloads = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> failedDownloads = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, byte> failedDownloads = new(StringComparer.OrdinalIgnoreCase);
         private readonly object sync = new();
 
         private string iconsDirectory = string.Empty;
@@ -114,18 +115,12 @@ namespace PlayerBuffBar
             var localPath = Path.Combine(this.iconsDirectory, cacheFile);
             var legacyPng = Path.Combine(this.iconsDirectory, BuffIconCatalog.BuildCacheFileName(watchId, ".png"));
 
-            if (force)
-            {
-                this.failedDownloads.Remove(cacheFile);
-                TryDelete(localPath);
-                TryDelete(legacyPng);
-            }
-            else if (File.Exists(localPath) || File.Exists(legacyPng))
+            if (!force && (File.Exists(localPath) || File.Exists(legacyPng)))
             {
                 return;
             }
 
-            if (!force && this.failedDownloads.Contains(cacheFile))
+            if (!force && this.failedDownloads.ContainsKey(cacheFile))
             {
                 return;
             }
@@ -155,7 +150,7 @@ namespace PlayerBuffBar
                     if (!BuffIconCatalog.TryResolvePageSlug(watchId, this.iconMap.PageSlugs, out var pageSlug))
                     {
                         this.Log($"SKIP {watchId}: no poe2db page mapping");
-                        this.failedDownloads.Add(cacheFile);
+                        this.failedDownloads.TryAdd(cacheFile, 0);
                         return;
                     }
 
@@ -164,7 +159,7 @@ namespace PlayerBuffBar
                     if (!pageResponse.IsSuccessStatusCode)
                     {
                         this.Log($"FAIL {watchId}: page HTTP {(int)pageResponse.StatusCode} ({pageSlug})");
-                        this.failedDownloads.Add(cacheFile);
+                        this.failedDownloads.TryAdd(cacheFile, 0);
                         return;
                     }
 
@@ -172,7 +167,7 @@ namespace PlayerBuffBar
                     if (!BuffIconCatalog.TryParseBuffIconPath(html, out var parsed))
                     {
                         this.Log($"FAIL {watchId}: no icon on poe2db ({pageSlug})");
-                        this.failedDownloads.Add(cacheFile);
+                        this.failedDownloads.TryAdd(cacheFile, 0);
                         return;
                     }
 
@@ -184,7 +179,7 @@ namespace PlayerBuffBar
                 if (!imageResponse.IsSuccessStatusCode)
                 {
                     this.Log($"FAIL {watchId}: CDN HTTP {(int)imageResponse.StatusCode} ({relativeIconPath})");
-                    this.failedDownloads.Add(cacheFile);
+                    this.failedDownloads.TryAdd(cacheFile, 0);
                     return;
                 }
 
@@ -192,19 +187,28 @@ namespace PlayerBuffBar
                 if (!BuffIconCatalog.IsSupportedImage(bytes))
                 {
                     this.Log($"FAIL {watchId}: invalid image bytes ({relativeIconPath})");
-                    this.failedDownloads.Add(cacheFile);
+                    this.failedDownloads.TryAdd(cacheFile, 0);
                     return;
                 }
 
-                await File.WriteAllBytesAsync(localPath, bytes).ConfigureAwait(false);
+                var temporary = localPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    await File.WriteAllBytesAsync(temporary, bytes).ConfigureAwait(false);
+                    File.Move(temporary, localPath, overwrite: true);
+                }
+                finally
+                {
+                    TryDelete(temporary);
+                }
                 this.Log($"OK {watchId}: {relativeIconPath}");
-                this.failedDownloads.Remove(cacheFile);
+                this.failedDownloads.TryRemove(cacheFile, out _);
                 Interlocked.Exchange(ref this.reloadRequested, 1);
             }
             catch (Exception ex)
             {
                 this.Log($"FAIL {watchId}: {ex.Message}");
-                this.failedDownloads.Add(cacheFile);
+                this.failedDownloads.TryAdd(cacheFile, 0);
             }
             finally
             {

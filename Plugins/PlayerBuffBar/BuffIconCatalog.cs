@@ -40,7 +40,7 @@ namespace PlayerBuffBar
             ["adrenaline"] = "Adrenaline",
             ["berserk"] = "Berserk",
             ["molten"] = "Molten_Shell",
-            ["granite"] = "Granite",
+            ["granite"] = "Granite_Flask",
             ["grace"] = "Grace",
             ["haste"] = "Haste",
             ["herald"] = "Herald_of_Ash",

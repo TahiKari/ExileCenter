@@ -1,9 +1,9 @@
-ExileCenter 1.25.0
+ExileCenter 1.25.1
 
-LootTracker autonome : temps par zone et rendement de farm
+Correction du plugin Windows PlayerBuffBar
 
-- Choisir logs/Client.txt pour voir les douze derniers passages entre zones disponibles dans la fin du journal. Chrome et Edge suivent les nouvelles lignes. La page affiche l’identifiant de zone et son niveau. Le temps entre chargements peut inclure des pauses.
-- Les archives affichent le rendement en exaltées par heure de temps actif et le gain en divines lorsque la session contient un taux de conversion. Les sous-zones déjà comptabilisées dans la carte parente sont exclues des totaux.
-- Le suivi s’arrête avec le bouton prévu ou en fermant la page. Pour ouvrir le mode autonome, télécharger ExileCenter-autonome.html et ouvrir le fichier dans son navigateur. Il est aussi inclus dans le ZIP sous Plugins/LootTracker.
+- L’icône Granite est récupérée depuis la fiche Granite Flask. L’ancienne adresse renvoyait une erreur HTTP 404.
+- Lors d’un rafraîchissement, le plugin conserve les images déjà présentes jusqu’à réception d’une nouvelle image valide. Une erreur réseau ou HTTP laisse les anciennes icônes utilisables.
+- Le bouton de rafraîchissement, les choix d’affichage, la position de la barre et les réglages personnels sont conservés.
 
-Fonctions adaptées du suivi de session de MordWraith/Gamehelper. Lecture locale uniquement du journal sélectionné, sans accès au processus de PoE.
+Validation hors jeu : téléchargement réel de l’image WebP et reproduction d’un HTTP 404 avec vérification des fichiers conservés. Le rendu pendant une partie reste à confirmer.
