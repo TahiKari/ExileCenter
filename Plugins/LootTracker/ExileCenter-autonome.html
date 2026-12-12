@@ -26,6 +26,13 @@
     <button id="toggle">Démarrer</button> <button id="reset" disabled>Remettre à zéro</button>
   </section>
   <section>
+    <h2>Temps par zone</h2>
+    <p>Choisis le fichier <code>logs/Client.txt</code> de PoE 2. La durée correspond au temps entre deux chargements de zone. Seuls les douze derniers passages sont affichés.</p>
+    <button id="openLog">Choisir Client.txt</button> <button id="stopLog" disabled>Arrêter le suivi</button>
+    <input id="logSnapshot" type="file" accept=".txt" hidden>
+    <p id="logStatus" role="status"></p><ul id="zones"></ul>
+  </section>
+  <section>
     <h2>Historique de farm</h2>
     <p><label for="archives">Choisis un ou plusieurs fichiers <code>session_*.json</code> dans <code>Plugins/LootTracker/config/sessions</code>.</label></p>
     <input id="archives" type="file" accept=".json" multiple>
@@ -73,6 +80,92 @@ byId("reset").onclick = () => {
 };
 
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const zoneLog = { active: null, timer: null };
+function stopLog(message) {
+  clearTimeout(zoneLog.timer);
+  zoneLog.active = null;
+  byId("stopLog").disabled = true;
+  byId("logStatus").textContent = message;
+}
+byId("stopLog").onclick = () => stopLog("Suivi arrêté.");
+function readZoneLine(state, line) {
+  const prefix = /^\d{4}\/\d{2}\/\d{2} (\d{2}:\d{2}:\d{2}) /;
+  const header = line.match(prefix);
+  if (!header) return;
+  const body = line.slice(header[0].length);
+  if (/^\*+ LOG FILE (?:OPENING|CLOSING) \*+/.test(body) ||
+      /^\d+ [\da-f]+ \[\w+ Client \d+\] Abnormal disconnect/i.test(body)) {
+    state.previous = null;
+    return;
+  }
+  const area = body.match(/^(\d+) [\da-f]+ \[DEBUG Client (\d+)\] Generating level (\d+) area "([^"\r\n]{1,200})"/i);
+  if (!area) return;
+  const next = { tick: Number(area[1]), pid: area[2], level: area[3], name: area[4], time: header[1] };
+  const prev = state.previous;
+  if (prev && prev.pid === next.pid && next.tick >= prev.tick) {
+    state.visits.unshift(prev.time + " · " + prev.name + " (niv. " + prev.level + ") · " +
+      duration((next.tick - prev.tick) / 1000));
+    state.visits.length = Math.min(state.visits.length, 12);
+  }
+  state.previous = next;
+}
+async function updateLog(state) {
+  try {
+    const file = state.handle ? await state.handle.getFile() : state.file;
+    if (zoneLog.active !== state) return;
+    const limit = 512 * 1024;
+    let start = state.offset;
+    const reset = start === null || file.size < start || file.size - start > limit ||
+      (file.size === start && file.lastModified !== state.modified);
+    if (reset) start = Math.max(0, file.size - limit);
+    if (reset || file.size !== start) {
+      const slice = await file.slice(start).text();
+      if (zoneLog.active !== state) return;
+      if (reset) { state.previous = null; state.visits = []; state.partial = ""; }
+      const lines = (state.partial + slice).split("\n");
+      state.partial = lines.pop().slice(-4096);
+      if (reset && start > 0) lines.shift();
+      for (const line of lines) readZoneLine(state, line);
+      state.offset = file.size;
+      state.modified = file.lastModified;
+      byId("zones").replaceChildren(...state.visits.map(text => {
+        const row = document.createElement("li"); row.textContent = text; return row;
+      }));
+    }
+    const mode = state.handle ? "Suivi actif." : "Lecture ponctuelle. Rouvre le fichier pour actualiser.";
+    byId("logStatus").textContent = mode + (state.previous ? " Dernière zone chargée : " +
+      state.previous.name + " (niv. " + state.previous.level + ")." : " Aucun chargement de zone récent trouvé.");
+  } catch {
+    if (zoneLog.active === state) stopLog("Lecture interrompue. Sélectionne à nouveau Client.txt.");
+    return;
+  }
+  if (state.handle && zoneLog.active === state) zoneLog.timer = setTimeout(() => updateLog(state), 2000);
+}
+function startLog(source) {
+  stopLog("");
+  byId("zones").replaceChildren();
+  if ((source.handle || source.file).name.toLowerCase() !== "client.txt") {
+    byId("logStatus").textContent = "Sélectionne le fichier Client.txt du jeu.";
+    return;
+  }
+  const state = { ...source, offset: null };
+  zoneLog.active = state;
+  byId("stopLog").disabled = !source.handle;
+  updateLog(state);
+}
+byId("openLog").onclick = async () => {
+  if (!window.showOpenFilePicker) { byId("logSnapshot").click(); return; }
+  try {
+    const [handle] = await window.showOpenFilePicker({ types: [{ description: "Journal de PoE", accept: { "text/plain": [".txt"] } }] });
+    startLog({ handle });
+  } catch (error) {
+    if (error.name !== "AbortError") byId("logSnapshot").click();
+  }
+};
+byId("logSnapshot").onchange = event => {
+  if (event.target.files.length) startLog({ file: event.target.files[0] });
+  event.target.value = "";
+};
 function sessionDetails(session) {
   const date = new Date(session?.StartUtc);
   if (typeof session?.StartUtc !== "string" || !Number.isFinite(date.getTime()) || !Array.isArray(session.Maps))
@@ -94,6 +187,8 @@ function sessionDetails(session) {
     maps.push({ title, loot });
   }
   const summary = [date.toLocaleString("fr-FR"), session.League, duration(seconds), number.format(profit) + " ex",
+    seconds > 0 ? number.format(profit * 3600 / seconds) + " ex/h" : "",
+    Number.isFinite(session.DivineRate) && session.DivineRate > 0 ? number.format(profit / session.DivineRate) + " div" : "",
     session.HistoryIncomplete ? "Historique partiel" : ""].filter(Boolean).join(" · ");
   return { date, summary, maps };
 }

@@ -39,6 +39,8 @@ Ne lancer aucun exécutable directement dans le ZIP et conserver les DLL, les re
 
 Ouvrir directement `Plugins/LootTracker/ExileCenter-autonome.html` dans un navigateur, ou lancer `ExileCenter.exe --autonome`. Ce mode fonctionne hors ligne, jeu ouvert ou fermé. Il permet de consulter des sessions LootTracker archivées, de chronométrer une session manuellement et de lire le nom, la rareté et le niveau d’un objet à partir du texte collé. Le chronomètre dure jusqu’à la fermeture ou au rechargement de la page. Le lancement ordinaire de l’exécutable ouvre toujours le mode historique qui accède au processus de PoE.
 
+Le bouton « Choisir Client.txt » affiche les passages entre zones depuis le journal sélectionné. Chrome et Edge suivent les nouvelles lignes tant que la page reste ouverte. Les navigateurs sans accès continu au fichier permettent une lecture ponctuelle. Le temps inclut les chargements et les pauses entre deux entrées du journal. Les archives LootTracker indiquent également les gains par heure de jeu actif et le total en divines au taux enregistré. [Calculs de session du projet GameHelper de MordWraith](https://github.com/MordWraith/Gamehelper/blob/a19951d6/Plugins/LootTracker/LootTrackerCore.Sessions.cs)
+
 ## Ce que propose le programme
 
 Chaque plugin dispose de ses réglages. Les outils utilisant des raccourcis ou des actions automatiques demandent une configuration adaptée à votre jeu ; leur présence dans le paquet ne signifie pas qu'ils sont tous activés.

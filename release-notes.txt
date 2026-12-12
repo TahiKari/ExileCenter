@@ -1,11 +1,9 @@
-ExileCenter 1.24.0
+ExileCenter 1.25.0
 
-Mode autonome pour Path of Exile 2
+LootTracker autonome : temps par zone et rendement de farm
 
-Ouvrir Plugins/LootTracker/ExileCenter-autonome.html directement dans un navigateur. ExileCenter.exe --autonome ouvre la même page avant toute initialisation du moteur de jeu ou des plugins. Le lancement ordinaire de l’exécutable ouvre le mode historique.
+- Choisir logs/Client.txt pour voir les douze derniers passages entre zones disponibles dans la fin du journal. Chrome et Edge suivent les nouvelles lignes. La page affiche l’identifiant de zone et son niveau. Le temps entre chargements peut inclure des pauses.
+- Les archives affichent le rendement en exaltées par heure de temps actif et le gain en divines lorsque la session contient un taux de conversion. Les sous-zones déjà comptabilisées dans la carte parente sont exclues des totaux.
+- Le suivi s’arrête avec le bouton prévu ou en fermant la page. Pour ouvrir le mode autonome, télécharger ExileCenter-autonome.html et ouvrir le fichier dans son navigateur. Il est aussi inclus dans le ZIP sous Plugins/LootTracker.
 
-- Archives LootTracker : sélection manuelle de plusieurs fichiers session_*.json, consultation par session, carte et butin, avec les gains enregistrés et les durées.
-- Chronomètre manuel : démarrer, mettre en pause, reprendre et remettre à zéro. Fermer ou recharger la page termine le chronométrage.
-- Objet copié : coller une description française ou anglaise pour en extraire le nom, la rareté et le niveau d’objet lorsqu’il figure dans le texte.
-
-La page fonctionne hors ligne. Elle ne modifie aucun réglage et ne communique pas avec PoE.
+Fonctions adaptées du suivi de session de MordWraith/Gamehelper. Lecture locale uniquement du journal sélectionné, sans accès au processus de PoE.
