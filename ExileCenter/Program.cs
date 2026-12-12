@@ -32,6 +32,12 @@ namespace ExileCenter
         /// </summary>
         private static async Task Main(string[] args)
         {
+            if (args.Contains("--autonome", StringComparer.OrdinalIgnoreCase))
+            {
+                var page = Path.Combine(AppContext.BaseDirectory, "Plugins", "LootTracker", "ExileCenter-autonome.html");
+                Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
+                return;
+            }
             if (args.Length >= 2 && args[0] == "--complete-migration" && int.TryParse(args[1], out int owner))
             {
                 await LocalUpdates.CompleteBrandMigrationAsync(owner, !args.Contains("--version"));

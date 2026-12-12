@@ -35,6 +35,10 @@ Le Desktop Runtime inclut le runtime .NET de base : il suffit pour utiliser le Z
 
 Ne lancer aucun exécutable directement dans le ZIP et conserver les DLL, les ressources et le dossier `Plugins` à côté de l'application.
 
+## Utiliser ExileCenter en mode autonome
+
+Ouvrir directement `Plugins/LootTracker/ExileCenter-autonome.html` dans un navigateur, ou lancer `ExileCenter.exe --autonome`. Ce mode fonctionne hors ligne, jeu ouvert ou fermé. Il permet de consulter des sessions LootTracker archivées, de chronométrer une session manuellement et de lire le nom, la rareté et le niveau d’un objet à partir du texte collé. Le chronomètre dure jusqu’à la fermeture ou au rechargement de la page. Le lancement ordinaire de l’exécutable ouvre toujours le mode historique qui accède au processus de PoE.
+
 ## Ce que propose le programme
 
 Chaque plugin dispose de ses réglages. Les outils utilisant des raccourcis ou des actions automatiques demandent une configuration adaptée à votre jeu ; leur présence dans le paquet ne signifie pas qu'ils sont tous activés.

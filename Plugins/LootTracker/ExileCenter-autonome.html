@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ExileCenter autonome</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 "Segoe UI", sans-serif; background: #17191c; color: #eeeae2 }
+  body { max-width: 62rem; margin: auto; padding: 1.5rem }
+  h1, h2 { font-family: Georgia, serif; font-weight: normal }
+  h1 { margin-bottom: 0 }
+  section { border-top: 1px solid #625841; margin-top: 2rem }
+  button, input, textarea { font: inherit }
+  button { padding: .3rem .85rem }
+  #clock { font: 1.7rem Consolas, monospace; color: #ecd39c; margin-right: 1rem }
+  textarea { box-sizing: border-box; width: 100%; padding: .6rem }
+  summary { cursor: pointer; padding: .35rem 0 }
+  pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere }
+</style>
+<main>
+  <h1>ExileCenter autonome</h1>
+  <p>Les données restent dans cette fenêtre. Tu peux l’utiliser même quand PoE est fermé.</p>
+  <section>
+    <h2>Chronomètre de farm</h2>
+    <span id="clock" role="timer">00:00:00</span>
+    <button id="toggle">Démarrer</button> <button id="reset" disabled>Remettre à zéro</button>
+  </section>
+  <section>
+    <h2>Historique de farm</h2>
+    <p><label for="archives">Choisis un ou plusieurs fichiers <code>session_*.json</code> dans <code>Plugins/LootTracker/config/sessions</code>.</label></p>
+    <input id="archives" type="file" accept=".json" multiple>
+    <p id="status" role="status"></p><div id="history"></div>
+  </section>
+  <section>
+    <h2>Objet copié</h2>
+    <p><label for="item">Colle la description copiée dans PoE pour en extraire le nom, la rareté et le niveau d’objet.</label></p>
+    <textarea id="item" rows="5" spellcheck="false"></textarea>
+    <pre id="result" aria-live="polite"></pre>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+function duration(seconds) {
+  const whole = Math.floor(seconds);
+  return [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60]
+    .map(value => String(value).padStart(2, "0")).join(":");
+}
+let elapsed = 0, started = null, interval;
+function showTime() {
+  const current = started === null ? elapsed : elapsed + performance.now() - started;
+  byId("clock").textContent = duration(current / 1000);
+}
+byId("toggle").onclick = () => {
+  if (started === null) {
+    started = performance.now();
+    interval = setInterval(showTime, 250);
+    byId("toggle").textContent = "Pause";
+  } else {
+    elapsed += performance.now() - started;
+    started = null;
+    clearInterval(interval);
+    byId("toggle").textContent = "Reprendre";
+  }
+  byId("reset").disabled = started !== null;
+  showTime();
+};
+byId("reset").onclick = () => {
+  elapsed = 0;
+  byId("toggle").textContent = "Démarrer";
+  byId("reset").disabled = true;
+  showTime();
+};
+
+const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+function sessionDetails(session) {
+  const date = new Date(session?.StartUtc);
+  if (typeof session?.StartUtc !== "string" || !Number.isFinite(date.getTime()) || !Array.isArray(session.Maps))
+    throw new Error("Format de session inconnu");
+  let seconds = 0, profit = 0;
+  const maps = [];
+  for (const map of session.Maps) {
+    if (!map || !Number.isFinite(map.ActiveSeconds) || map.ActiveSeconds < 0 || !Number.isFinite(map.ProfitEx))
+      throw new Error("Données de carte invalides");
+    // LootTracker inclut déjà les gains des sous-zones dans la carte parente.
+    if (!map.ParentHash) {
+      seconds += map.ActiveSeconds;
+      profit += map.ProfitEx;
+    }
+    const title = [map.ParentHash ? "↳ " : "", map.Name || "Carte inconnue", " · ", duration(map.ActiveSeconds),
+      " · ", number.format(map.ProfitEx), " ex"].join("");
+    const loot = (map.Loot || []).map(line => line.Count + " × " + line.Label + " · " +
+      (line.Priced ? number.format(line.Ex) + " ex" : "prix inconnu"));
+    maps.push({ title, loot });
+  }
+  const summary = [date.toLocaleString("fr-FR"), session.League, duration(seconds), number.format(profit) + " ex",
+    session.HistoryIncomplete ? "Historique partiel" : ""].filter(Boolean).join(" · ");
+  return { date, summary, maps };
+}
+let selection = 0;
+byId("archives").onchange = async event => {
+  const request = ++selection;
+  const files = Array.from(event.target.files);
+  const sessions = [], errors = [];
+  byId("history").replaceChildren();
+  byId("status").textContent = "Lecture…";
+  for (const file of files) {
+    try { sessions.push(sessionDetails(JSON.parse((await file.text()).replace(/^\uFEFF/, "")))); }
+    catch { errors.push(file.name); }
+    if (request !== selection) return;
+  }
+  for (const session of sessions.sort((a, b) => b.date - a.date)) {
+    const details = document.createElement("details");
+    const title = document.createElement("summary");
+    title.textContent = session.summary;
+    details.append(title);
+    if (!session.maps.length) details.append("Aucune carte enregistrée.");
+    for (const map of session.maps) {
+      const row = document.createElement("details");
+      const label = document.createElement("summary");
+      label.textContent = map.title;
+      const content = document.createElement("pre");
+      content.textContent = map.loot.join("\n") || "Aucun butin enregistré.";
+      row.append(label, content);
+      details.append(row);
+    }
+    byId("history").append(details);
+  }
+  byId("status").textContent = sessions.length + " session(s) chargée(s)." +
+    (errors.length ? " Fichiers illisibles : " + errors.join(", ") : "");
+};
+
+function describeItem(text) {
+  if (!text.trim()) return "";
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const headerEnd = lines.findIndex(line => /^-{4,}$/.test(line));
+  const header = lines.slice(0, headerEnd < 0 ? lines.length : headerEnd);
+  const rarity = header.findIndex(line => /^(?:Rareté|Rarity)\s*:/i.test(line));
+  if (rarity < 0 || !header[rarity + 1]) return "Description non reconnue. Copie le texte complet de l’objet en français ou en anglais.";
+  const name = header.slice(rarity + 1).join(" · ");
+  const level = lines.find(line => /^(?:Niveau de l['’]objet|Niveau d['’]objet|Item Level)\s*:/i.test(line));
+  return [name, "Rareté : " + header[rarity].split(":").slice(1).join(":").trim(),
+    level ? "Niveau d’objet : " + level.split(":").slice(1).join(":").trim() : ""].filter(Boolean).join("\n");
+}
+byId("item").oninput = event => { byId("result").textContent = describeItem(event.target.value); };
+</script>
+</html>

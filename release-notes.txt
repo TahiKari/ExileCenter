@@ -1,11 +1,11 @@
-ExileCenter 1.23.7
+ExileCenter 1.24.0
 
-- Reforge des tablettes : l’appui et le relâchement du clic sont désormais envoyés séparément. Ctrl est stabilisé pendant au moins 150 ms, le clic est maintenu 100 ms, puis Ctrl reste maintenu 100 ms après le relâchement du bouton de souris. Le format complet de Ctrl, avec son scan code 1D, est conservé.
-- Cette séquence a permis un transfert réel vers l’établi lors d’un test isolé utilisant le module publié en 1.23.6 : une tablette a quitté la première case de l’inventaire et a été retrouvée dans le premier emplacement de l’établi. Aucune reforge n’a été lancée pendant ce test.
-- Le bouton de reforge utilise cette séquence pour charger les tablettes, cliquer sur Reforger et récupérer le résultat. La confirmation est vérifiée après la libération des touches. Échap, un mouvement de souris ou un échec arrêtent la séquence sans répéter le clic. Les autres opérations de craft conservent leur clic existant.
-- Journal conservé dans Plugins/StashUtility/config/reforge-journal.txt. Positions, ancrages, verrouillages et réglages personnels préservés. GameOffsets.dll reste identique, sans recompilation.
+Mode autonome pour Path of Exile 2
 
-Validation : transfert unique confirmé en jeu avec la séquence ci-dessus. 12 015 contrôles isolés réussis : 65 reforge, 11 944 craft et navigation, 6 conservation de la barre du coffre. Ils couvrent notamment les délais entre appui et relâchement, l’absence de clic répété et la libération à l’arrêt. Le cycle complet depuis le bouton de l’application reste à confirmer après installation.
+Ouvrir Plugins/LootTracker/ExileCenter-autonome.html directement dans un navigateur. ExileCenter.exe --autonome ouvre la même page avant toute initialisation du moteur de jeu ou des plugins. Le lancement ordinaire de l’exécutable ouvre le mode historique.
 
-Téléchargement Windows x64 : ExileCenter-Complete-win-x64.zip.
-Les mises à jour conservent les réglages personnels.
+- Archives LootTracker : sélection manuelle de plusieurs fichiers session_*.json, consultation par session, carte et butin, avec les gains enregistrés et les durées.
+- Chronomètre manuel : démarrer, mettre en pause, reprendre et remettre à zéro. Fermer ou recharger la page termine le chronométrage.
+- Objet copié : coller une description française ou anglaise pour en extraire le nom, la rareté et le niveau d’objet lorsqu’il figure dans le texte.
+
+La page fonctionne hors ligne. Elle ne modifie aucun réglage et ne communique pas avec PoE.
