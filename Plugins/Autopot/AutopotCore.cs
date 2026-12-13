@@ -471,7 +471,7 @@ namespace Autopot
             {
                 bool sent = _vigemReady
                     ? PressViGEmButton(Settings.ControllerKey1Button)
-                    : MiscHelper.KeyUp(Settings.Key1);
+                    : PressFlaskKey(Settings.Key1);
                 if (sent) key1Cooldown.Restart();
             }
 
@@ -479,9 +479,24 @@ namespace Autopot
             {
                 bool sent = _vigemReady
                     ? PressViGEmButton(Settings.ControllerKey2Button)
-                    : MiscHelper.KeyUp(Settings.Key2);
+                    : PressFlaskKey(Settings.Key2);
                 if (sent) key2Cooldown.Restart();
             }
+        }
+
+        private bool PressFlaskKey(VK key)
+        {
+            var window = GetReturnGameWindow();
+            if (window == IntPtr.Zero || (ReturnKeyState((int)key) & 0x8000) != 0 ||
+                !MiscHelper.TryReserveKeyInput() || ReturnForegroundWindow() != window)
+                return false;
+
+            var events = new[] { KeyboardInput((ushort)key, 0), KeyboardInput((ushort)key, 0x0002) };
+            int size = Marshal.SizeOf<ReturnInput>();
+            uint sent = ReturnSendInput(2, events, size);
+            if (sent == 1)
+                return ReturnSendInput(1, new[] { events[1] }, size) == 1;
+            return sent == 2;
         }
 
         private bool ShouldTriggerKey1(VitalsSnapshot v) => Settings.LogicMode switch
@@ -778,7 +793,8 @@ namespace Autopot
             [FieldOffset(0)] public ReturnKey Key;
         }
         [StructLayout(LayoutKind.Sequential)] private struct ReturnInput { public uint Type; public ReturnInputData Data; }
-        private static ReturnInput ReturnKeyInput(uint flags) => new() { Type = 1, Data = new ReturnInputData { Key = new ReturnKey { Key = 0x11, Flags = flags } } };
+        private static ReturnInput ReturnKeyInput(uint flags) => KeyboardInput(0x11, flags);
+        private static ReturnInput KeyboardInput(ushort key, uint flags) => new() { Type = 1, Data = new ReturnInputData { Key = new ReturnKey { Key = key, Flags = flags } } };
         private static ReturnInput ReturnMouseInput(uint flags) => new() { Data = new ReturnInputData { Mouse = new ReturnMouse { Flags = flags } } };
         [DllImport("user32.dll", EntryPoint = "SendInput")] private static extern uint ReturnSendInput(uint count, ReturnInput[] inputs, int size);
         [DllImport("user32.dll", EntryPoint = "GetAsyncKeyState")] private static extern short ReturnKeyState(int key);

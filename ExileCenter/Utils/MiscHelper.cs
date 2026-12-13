@@ -108,6 +108,18 @@ namespace ExileCenter.Utils
         /// <returns>Is the key actually pressed or not.</returns>
         public static bool KeyUp(VK key)
         {
+            if (!TryReserveKeyInput())
+            {
+                return false;
+            }
+
+            sendingMessage = Task.Run(() => SendMessage(Core.Process.Information.MainWindowHandle, 0x101, (int)key, 0));
+            return true;
+        }
+
+        /// <summary>Reserves the shared keyboard delay before dispatching input from the overlay frame.</summary>
+        public static bool TryReserveKeyInput()
+        {
             if (Core.GHSettings.EnableControllerMode)
             {
                 return false;
@@ -127,13 +139,7 @@ namespace ExileCenter.Utils
                 return false;
             }
 
-            if (Core.Process.Address != IntPtr.Zero)
-            {
-                sendingMessage = Task.Run(() => SendMessage(Core.Process.Information.MainWindowHandle, 0x101, (int)key, 0));
-                return true;
-            }
-
-            return false;
+            return Core.Process.Address != IntPtr.Zero;
         }
 
         /// <summary>
