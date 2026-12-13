@@ -1,8 +1,8 @@
-ExileCenter 1.25.2
+ExileCenter 1.25.3
 
-Correction du radar sur la minicarte et la carte ouverte avec Tab.
+Correction du radar sur la minicarte et la grande carte (Tab).
 
-- Une hauteur de terrain manquante ou une position hors de la grille pouvait interrompre le dessin des points d’intérêt, des icônes de terrain et des trajets. Le radar utilise désormais une hauteur de secours pour le point concerné et poursuit le dessin.
-- Les points pour lesquels la hauteur est disponible gardent leur altitude habituelle.
-
-Validation hors jeu effectuée sur 12 cas. Le rendu en jeu reste à confirmer.
+- Le lecteur commun reconnaît le personnage, sa zone et son composant de position sur la version Steam testée de Path of Exile 2.
+- Le radar retrouve la carte active, son zoom et ses dimensions. La lecture des panneaux ouverts suit la nouvelle organisation de l’interface du jeu.
+- Vérification en lecture seule sur une zone de niveau 17, avec la grande carte ouverte puis avec la minicarte visible. Le dessin final des icônes et des trajets à l’écran reste à confirmer après installation.
+- Limite connue : le compteur utilisé pour le suivi des fichiers préchargés a encore signalé une erreur de lecture. Ce compteur est indépendant de l’affichage du radar.

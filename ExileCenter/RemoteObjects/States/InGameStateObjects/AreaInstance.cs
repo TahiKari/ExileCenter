@@ -31,17 +31,22 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class AreaInstance : RemoteObjectBase
     {
-        // PoE2 0.5.5f: the area header grew by 8 bytes, then the player section
-        // grew by another 0x20 bytes. Keep the validated GameOffsets.dll unchanged.
+        // Area layout used by GameHelper v1.5.13, kept local to preserve the pinned DLL.
         [StructLayout(LayoutKind.Explicit, Pack = 1)]
         private struct CurrentAreaInstanceOffsets
         {
-            [FieldOffset(0x0C4)] public byte CurrentAreaLevel;
-            [FieldOffset(0x11C)] public uint CurrentAreaHash;
-            [FieldOffset(0x4C8)] public StdVector Environments;
-            [FieldOffset(0x5B8)] public LocalPlayerStruct PlayerInfo;
-            [FieldOffset(0x718)] public EntityListStruct Entities;
-            [FieldOffset(0x8F8)] public TerrainStruct TerrainMetadata;
+            [FieldOffset(0x0CC)] public byte CurrentAreaLevel;
+            [FieldOffset(0x12C)] public uint CurrentAreaHash;
+            [FieldOffset(0x508)] public StdVector Environments;
+            [FieldOffset(0x5C8)] public LocalPlayerStruct PlayerInfo;
+            [FieldOffset(0x750)] public EntityListStruct Entities;
+            [FieldOffset(0x940)] public TerrainStruct TerrainMetadata;
+        }
+
+        [StructLayout(LayoutKind.Explicit, Pack = 1, Size = 0x14)]
+        private struct CurrentEnvironment
+        {
+            [FieldOffset(0x10)] public ushort Key;
         }
 
         // Large composite areas such as the Trial of the Sekhemas foyer legitimately exceed the
@@ -411,7 +416,7 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
             this.environments.Clear();
             var reader = Core.Process.Handle;
             this.environmentPtr = environments;
-            var envData = reader.ReadStdVector<EnvironmentStruct>(environments);
+            var envData = reader.ReadStdVector<CurrentEnvironment>(environments);
             for (var i = 0; i < envData.Length; i++)
             {
                 this.environments.Add(envData[i].Key);

@@ -35,20 +35,22 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class ImportantUiElements : RemoteObjectBase
     {
-        private static readonly int[] WorldMapPanelChildPath = { 21, 0 };
-        private static readonly int[] LargeMapViewportChildPath = { 6, 0 };
-        private static readonly int[] MiniMapViewportChildPath = { 6, 1 };
-        private static readonly int[] PassiveSkillTreeNodesChildPath = { 24, 2 };
-        private static readonly int[] Act1PanelChildPath = { 21, 0, 0 };
-        private static readonly int[] Act2PanelChildPath = { 21, 0, 1 };
-        private static readonly int[] Act3PanelChildPath = { 21, 0, 2 };
-        private static readonly int[] Act4PanelChildPath = { 21, 0, 3 };
-        private static readonly int[] InterludePanelChildPath = { 21, 0, 5 };
-        private static readonly int[] AtlasPanelChildPath = { 21, 0, 6 };
-        private static readonly int[] AtlasSkillsPanelChildPath = { 25, 0 };
+        [StructLayout(LayoutKind.Explicit, Pack = 1)]
+        private struct CurrentPanelPointers
+        {
+            [FieldOffset(0x668)] public IntPtr ChatParentPtr;
+            [FieldOffset(0x710)] public IntPtr LeftPanelPtr;
+            [FieldOffset(0x718)] public IntPtr RightPanelPtr;
+            [FieldOffset(0x770)] public IntPtr PassiveSkillTreePanel;
+            [FieldOffset(0x778)] public IntPtr AtlasSkillsPanelPtr;
+            [FieldOffset(0x7B0)] public IntPtr GemcuttingPanelPtr;
+            [FieldOffset(0x7B8)] public IntPtr SupportGemcuttingPanelPtr;
+            [FieldOffset(0x7C8)] public IntPtr WorldMapPanelPtr;
+            [FieldOffset(0x808)] public IntPtr MapParentPtr;
+            [FieldOffset(0x988)] public IntPtr SekhemasTrialMapParentPtr;
+        }
+
         private static readonly int[] CurrencyExchangePanelChildPath = { 114, 20, 6, 1 };
-        private static readonly int[] GemcuttingPanelChildPath = { 53, 3 };
-        private static readonly int[] SupportGemcuttingPanelChildPath = { 54, 3 };
         private static readonly int[] LeftPanelCoopPath = { 22 };
         private static readonly int[] RightPanelCoopPath = { 23 };
         private static readonly int[] TempleConsoleChildPath = { 64, 0 };
@@ -492,11 +494,11 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
         {
             this.UpdateParentsCache();
             var reader = Core.Process.Handle;
-            var data1 = reader.ReadMemory<ImportantUiElementsOffsets>(Core.GHSettings.IsTaiwanClient ? this.Address - 0x08 : this.Address);
+            var data1 = reader.ReadMemory<CurrentPanelPointers>(Core.GHSettings.IsTaiwanClient ? this.Address - 0x08 : this.Address);
             if (Core.GHSettings.EnableControllerMode)
             {
-                this.UpdateMapAddresses();
-                this.UpdateWorldMapPanelAddresses();
+                this.UpdateMapAddresses(ResolveChildAddress(this.Address, [6]));
+                this.UpdateWorldMapPanelAddresses(ResolveChildAddress(this.Address, [23]), ResolveChildAddress(this.Address, [26]));
                 if (this.IsCoopMode())
                 {
                     this.LeftPanel.Address = ResolveChildAddress(this.Address, LeftPanelCoopPath);
@@ -513,44 +515,38 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
             }
             else
             {
-                this.UpdateMapAddresses();
-                this.UpdateWorldMapPanelAddresses();
+                this.UpdateMapAddresses(data1.MapParentPtr);
+                this.UpdateWorldMapPanelAddresses(data1.WorldMapPanelPtr, data1.AtlasSkillsPanelPtr);
                 this.LeftPanel.Address = ValidUiElementOrZero(data1.LeftPanelPtr);
                 this.RightPanel.Address = ValidUiElementOrZero(data1.RightPanelPtr);
-                this.ChatParent.Address = data1.ChatParentPtr;
-                this.passiveskilltreenodes.Address = ResolveChildAddress(this.Address, PassiveSkillTreeNodesChildPath);
+                this.ChatParent.Address = ValidUiElementOrZero(data1.ChatParentPtr);
+                this.passiveskilltreenodes.Address = ResolveChildAddress(data1.PassiveSkillTreePanel, [2]);
                 this.updatePassiveSkillTreeData();
-                {
-                    var mgrOff = reader.ReadMemory<UiElementBaseOffset>(this.Address);
-                    var parentAddr = reader.ReadMemory<IntPtr>(mgrOff.ChildrensPtr.First + (84 * IntPtr.Size));
-                    var parentOff = reader.ReadMemory<UiElementBaseOffset>(parentAddr);
-                    this.sekhemasTrialMapPanel.Address =
-                      ValidUiElementOrZero(reader.ReadMemory<IntPtr>(parentOff.ChildrensPtr.First));
-                }
+                this.sekhemasTrialMapPanel.Address = ResolveChildAddress(data1.SekhemasTrialMapParentPtr, [0]);
             }
 
             this.CurrencyExchangePanel.Address = ResolveChildAddress(this.Address, CurrencyExchangePanelChildPath);
-            this.GemcuttingPanel.Address = ResolveChildAddress(this.Address, GemcuttingPanelChildPath);
-            this.SupportGemcuttingPanel.Address = ResolveChildAddress(this.Address, SupportGemcuttingPanelChildPath);
+            this.GemcuttingPanel.Address = ValidUiElementOrZero(data1.GemcuttingPanelPtr);
+            this.SupportGemcuttingPanel.Address = ValidUiElementOrZero(data1.SupportGemcuttingPanelPtr);
             this.UpdateAtlasMapData();
         }
 
-        private void UpdateMapAddresses()
+        private void UpdateMapAddresses(IntPtr mapParent)
         {
-            this.LargeMap.Address = ResolveChildAddress(this.Address, LargeMapViewportChildPath);
-            this.MiniMap.Address = ResolveChildAddress(this.Address, MiniMapViewportChildPath);
+            this.LargeMap.Address = ResolveChildAddress(mapParent, [0]);
+            this.MiniMap.Address = ResolveChildAddress(mapParent, [1]);
         }
 
-        private void UpdateWorldMapPanelAddresses()
+        private void UpdateWorldMapPanelAddresses(IntPtr worldMapParent, IntPtr atlasSkillsParent)
         {
-            this.WorldMapPanel.Address = ResolveChildAddress(this.Address, WorldMapPanelChildPath);
-            this.Act1.Address = ResolveChildAddress(this.Address, Act1PanelChildPath);
-            this.Act2.Address = ResolveChildAddress(this.Address, Act2PanelChildPath);
-            this.Act3.Address = ResolveChildAddress(this.Address, Act3PanelChildPath);
-            this.Act4.Address = ResolveChildAddress(this.Address, Act4PanelChildPath);
-            this.Interlude.Address = ResolveChildAddress(this.Address, InterludePanelChildPath);
-            this.Atlas.Address = ResolveChildAddress(this.Address, AtlasPanelChildPath);
-            this.AtlasSkillsPanel.Address = ResolveChildAddress(this.Address, AtlasSkillsPanelChildPath);
+            this.WorldMapPanel.Address = ResolveChildAddress(worldMapParent, [0]);
+            this.Act1.Address = ResolveChildAddress(this.WorldMapPanel.Address, [0]);
+            this.Act2.Address = ResolveChildAddress(this.WorldMapPanel.Address, [1]);
+            this.Act3.Address = ResolveChildAddress(this.WorldMapPanel.Address, [2]);
+            this.Act4.Address = ResolveChildAddress(this.WorldMapPanel.Address, [3]);
+            this.Interlude.Address = ResolveChildAddress(this.WorldMapPanel.Address, [5]);
+            this.Atlas.Address = ResolveChildAddress(this.WorldMapPanel.Address, [6]);
+            this.AtlasSkillsPanel.Address = ResolveChildAddress(atlasSkillsParent, [0]);
             this.TempleConsole.Address = ResolveChildAddress(this.Address, TempleConsoleChildPath);
         }
 
@@ -1034,7 +1030,7 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
             return false;
         }
 
-        private static IntPtr ResolveChildAddress(IntPtr rootAddress, int[] childPath)
+        private static IntPtr ResolveChildAddress(IntPtr rootAddress, ReadOnlySpan<int> childPath)
         {
             if (rootAddress == IntPtr.Zero)
             {
@@ -1050,7 +1046,10 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
                     return IntPtr.Zero;
                 }
 
-                var data = reader.ReadMemory<UiElementBaseOffset>(currentAddress);
+                if (!reader.TryReadMemory<UiElementBaseOffset>(currentAddress, out var data) || data.Self != currentAddress)
+                {
+                    return IntPtr.Zero;
+                }
                 var childCount = data.ChildrensPtr.TotalElements(IntPtr.Size);
                 if (data.ChildrensPtr.First == IntPtr.Zero || childIndex >= childCount)
                 {

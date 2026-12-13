@@ -9,6 +9,7 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
     using System.Linq;
+    using System.Runtime.InteropServices;
     using Components;
     using ExileCenter.RemoteEnums;
     using ExileCenter.RemoteEnums.Entity;
@@ -22,6 +23,12 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class Entity : RemoteObjectBase
     {
+        [StructLayout(LayoutKind.Explicit, Pack = 1)]
+        private struct CurrentComponentLookup
+        {
+            [FieldOffset(0x28)] public GameOffsets.Natives.StdVector NamesAndIndexes;
+        }
+
         private static readonly int MaxComponentsInAnEntity = 50;
         private static readonly string DeliriumHiddenMonsterStarting =
             "Metadata/Monsters/LeagueDelirium/DoodadDaemons/DoodadDaemon";
@@ -348,18 +355,19 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
                     return false;
                 }
 
-                if (!reader.TryReadMemory<ComponentLookUpStruct>(entityDetails.ComponentLookUpPtr, out var lookupPtr))
+                if (!reader.TryReadMemory<CurrentComponentLookup>(entityDetails.ComponentLookUpPtr, out var lookup))
                 {
                     return false;
                 }
 
-                if (lookupPtr.ComponentsNameAndIndex.Capacity > MaxComponentsInAnEntity)
+                var names = lookup.NamesAndIndexes;
+                if (names.First == IntPtr.Zero || names.Last.ToInt64() > names.End.ToInt64() ||
+                    names.TotalElements(Marshal.SizeOf<ComponentNameAndIndexStruct>()) > MaxComponentsInAnEntity)
                 {
                     return false;
                 }
 
-                var namesAndIndexes = reader.ReadStdBucket<ComponentNameAndIndexStruct>(
-                    lookupPtr.ComponentsNameAndIndex);
+                var namesAndIndexes = reader.ReadStdVector<ComponentNameAndIndexStruct>(names);
                 var entityComponent = reader.ReadStdVector<IntPtr>(idata.ComponentListPtr);
 
                 for (var i = 0; i < namesAndIndexes.Length; i++)

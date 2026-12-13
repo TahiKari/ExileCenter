@@ -7,6 +7,7 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
     using System;
     using System.Collections.Generic;
     using System.Numerics;
+    using System.Runtime.InteropServices;
     using Coroutine;
     using ExileCenter.CoroutineEvents;
     using ExileCenter.RemoteObjects.FilesStructures;
@@ -19,6 +20,14 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
     /// </summary>
     public class WorldData : RemoteObjectBase
     {
+        [StructLayout(LayoutKind.Explicit, Pack = 1)]
+        private struct CurrentWorldData
+        {
+            [FieldOffset(0x98)] public IntPtr WorldAreaDetailsPtr;
+            // Camera starts at 0x98, its projection matrix at 0xF8.
+            [FieldOffset(0x98 + 0xF8)] public Matrix4x4 WorldToScreenMatrix;
+        }
+
         private IntPtr areaDetailsPtrCache = IntPtr.Zero;
         /// <summary>
         ///     Wrapper for the World-to-Screen matrix. Wrapped in a sealed record
@@ -164,16 +173,20 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
         protected override void UpdateData(bool hasAddressChanged)
         {
             var reader = Core.Process.Handle;
-            var data = reader.ReadMemory<WorldDataOffset>(this.Address);
+            var data = reader.ReadMemory<CurrentWorldData>(this.Address);
             if (this.areaDetailsPtrCache != data.WorldAreaDetailsPtr)
             {
-                // PoE2 0.5.5f moved the WorldAreas row pointer by 8 bytes.
-                // Read it here without changing the validated GameOffsets.dll.
-                this.AreaDetails.Address = reader.ReadMemory<IntPtr>(data.WorldAreaDetailsPtr + 0xA0);
-                this.areaDetailsPtrCache = data.WorldAreaDetailsPtr;
+                var row = IntPtr.Zero;
+                if (data.WorldAreaDetailsPtr != IntPtr.Zero)
+                {
+                    reader.TryReadMemory<IntPtr>(data.WorldAreaDetailsPtr + 0xA8, out row);
+                }
+
+                this.AreaDetails.Address = row;
+                this.areaDetailsPtrCache = row != IntPtr.Zero ? data.WorldAreaDetailsPtr : IntPtr.Zero;
             }
 
-            System.Threading.Volatile.Write(ref this.matrixSnap, new MatrixSnap(data.CameraStructurePtr.WorldToScreenMatrix));
+            System.Threading.Volatile.Write(ref this.matrixSnap, new MatrixSnap(data.WorldToScreenMatrix));
         }
 
         private IEnumerator<Wait> OnPerFrame()

@@ -6,9 +6,11 @@ namespace ExileCenter.RemoteObjects.States
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.InteropServices;
     using Coroutine;
     using CoroutineEvents;
     using GameOffsets.Objects.States;
+    using GameOffsets.Objects.UiElement;
     using InGameStateObjects;
     using ExileCenter.Utils;
 
@@ -17,6 +19,16 @@ namespace ExileCenter.RemoteObjects.States
     /// </summary>
     public class InGameState : RemoteObjectBase
     {
+        [StructLayout(LayoutKind.Explicit, Pack = 1)]
+        private struct CurrentGameState
+        {
+            [FieldOffset(0x290)] public IntPtr AreaInstanceData;
+            [FieldOffset(0x2F0)] public IntPtr MouseOverHostPtr;
+            [FieldOffset(0x300)] public IntPtr InputStatePtr;
+            [FieldOffset(0x308)] public IntPtr GameUiPtr;
+            [FieldOffset(0x328)] public IntPtr WorldData;
+        }
+
         private IntPtr uiRootAddress;
 
         /// <summary>
@@ -77,18 +89,20 @@ namespace ExileCenter.RemoteObjects.States
         protected override void UpdateData(bool hasAddressChanged)
         {
             var reader = Core.Process.Handle;
-            var data = reader.ReadMemory<InGameStateOffset>(this.Address);
+            var data = reader.ReadMemory<CurrentGameState>(this.Address);
             this.CurrentAreaInstance.Address = data.AreaInstanceData;
             this.CurrentWorldInstance.Address = data.WorldData;
 
-            Core.GHSettings.EnableControllerMode = data.UiRootStructPtr == IntPtr.Zero;
-            var uiManagerPtr = Core.GHSettings.EnableControllerMode
-                ? data.GamepadUiRootStructPtr
-                : data.UiRootStructPtr;
+            if (data.InputStatePtr != IntPtr.Zero &&
+                reader.TryReadMemory<byte>(data.InputStatePtr + 0x290, out var inputMode))
+            {
+                Core.GHSettings.EnableControllerMode = inputMode == 1;
+            }
 
-            var uiRootStruct = reader.ReadMemory<UiRootStruct>(uiManagerPtr);
-            this.uiRootAddress = uiRootStruct.UiRootPtr;
-            this.GameUi.Address = uiManagerPtr;
+            var validUi = reader.TryReadMemory<UiElementBaseOffset>(data.GameUiPtr, out var ui) &&
+                          ui.Self == data.GameUiPtr;
+            this.uiRootAddress = validUi ? ui.ParentPtr : IntPtr.Zero;
+            this.GameUi.Address = validUi ? data.GameUiPtr : IntPtr.Zero;
 
             this.MouseOverEntity.Address = this.ReadMouseOverEntityAddress(reader, data.MouseOverHostPtr);
         }

@@ -6,6 +6,7 @@ namespace ExileCenter.RemoteObjects.UiElement
 {
     using System;
     using System.Numerics;
+    using System.Runtime.InteropServices;
     using ExileCenter.Cache;
     using GameOffsets.Objects.UiElement;
     using ImGuiNET;
@@ -15,6 +16,15 @@ namespace ExileCenter.RemoteObjects.UiElement
     /// </summary>
     public class MapUiElement : UiElementBase
     {
+        [StructLayout(LayoutKind.Explicit, Pack = 1)]
+        private struct CurrentMap
+        {
+            [FieldOffset(0)] public UiElementBaseOffset UiElementBase;
+            [FieldOffset(0x350)] public Vector2 Shift;
+            [FieldOffset(0x358)] public Vector2 DefaultShift;
+            [FieldOffset(0x394)] public float Zoom;
+        }
+
         private Vector2 defaultShift = Vector2.Zero;
         private Vector2 shift = Vector2.Zero;
 
@@ -65,7 +75,7 @@ namespace ExileCenter.RemoteObjects.UiElement
         /// <inheritdoc />
         protected override void UpdateData(bool hasAddressChanged)
         {
-            var data = Core.Process.Handle.ReadMemory<MapUiElementOffset>(this.Address);
+            var data = Core.Process.Handle.ReadMemory<CurrentMap>(this.Address);
             this.UpdateData(data.UiElementBase, hasAddressChanged);
             this.shift.X = data.Shift.X;
             this.shift.Y = data.Shift.Y;
