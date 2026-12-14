@@ -1,7 +1,7 @@
-ExileCenter 1.25.8
+ExileCenter 1.25.9
 
-Expédition — Le planificateur se déplie à sa première apparition. Après détection du détonateur et des cibles, le premier itinéraire est calculé automatiquement avec vos réglages. Le bouton « Lancer » permet de le recalculer.
+StashUtility — Correction de la détection de la grille de l’inventaire et de la lecture des noms des dossiers et onglets du coffre. Le tri de l’inventaire et le transfert utilisent la grille de 12 × 5 cases vérifiée.
 
-Le tracé et les zones de couverture apparaissent sur la minicarte et sur la grande carte. Les positions observées sont en cyan, la prochaine en vert et les suivantes en rouge. Le cercle rouge au sol indique le prochain emplacement conseillé. Les repères déjà posés restent visibles même sans itinéraire.
+Les anciennes destinations automatiques introuvables sont recalculées pour le transfert à partir des noms actuels. Les séries numérotées distinctes restent séparées. La vérification des destinations utilise les mêmes règles.
 
-La mise à jour conserve les profils et les priorités. Le calcul et les affichages ont été testés hors jeu. L’alignement en Expédition reste à confirmer.
+Les choix manuels, les catégories désactivées, les cases protégées et les positions des barres sont conservés. Les contrôles en jeu ont été effectués en lecture seule, sans déplacer d’objet.

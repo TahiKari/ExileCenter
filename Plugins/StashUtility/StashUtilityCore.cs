@@ -1899,7 +1899,9 @@ namespace StashUtility
                 }
 
                 bool hasConfiguredDestination = false;
-                foreach (var pair in Settings.TransferDestinations)
+                var routes = TryDiscoverNamedStashTabs(rootHeader, out var tabs)
+                    ? ResolveTransferRoutes(tabs) : Settings.TransferDestinations;
+                foreach (var pair in routes)
                 {
                     if (UsesGameAffinity(pair.Key)) continue;
                     var destination = pair.Value;
@@ -2401,7 +2403,7 @@ namespace StashUtility
             if (ui == null || !IsElementVisible(ui.RightPanel.Address)) return false;
             var panel = ResolvePath(ui.RightPanel.Address, new int[] { 5 });
             if (!IsElementVisible(panel)) return false;
-            inventory = ResolvePath(panel, new int[] { 36 });
+            inventory = ResolveCharacterInventoryGrid(panel);
             // LeftPanel can remain a visible layout container with the stash closed.
             // Only a verified personal stash is eligible for the currency fallback.
             if (TryGetAffinityInventory(out var sameInventory, out var candidate) && sameInventory == inventory && CraftPersonalStashOpen())
@@ -3006,7 +3008,7 @@ namespace StashUtility
             var ui = Core.States.InGameStateObject.GameUi;
             var title = ui == null ? IntPtr.Zero : ResolvePath(ui.LeftPanel.Address, new int[] { 1 });
             return title != IntPtr.Zero && TryReadUiString(title, 0x98, out var id) && id == "label_title" &&
-                TryReadUiString(title, 0x360, out var text) && NormalizeCraftText(text) is "reserve" or "stash" or "coffre";
+                TryReadStashLabel(title, out var text) && NormalizeCraftText(text) is "reserve" or "stash" or "coffre";
         }
 
         private void RequestWaystoneCraft(bool fromInventory = false)
@@ -4219,6 +4221,23 @@ namespace StashUtility
             return null;
         }
 
+        // The equipment slots share the inventory panel. Slot 36 used to be the
+        // backpack, but is now a single equipment cell. Verify the 12 × 5 layout.
+        private IntPtr ResolveCharacterInventoryGrid(IntPtr panel)
+        {
+            if (panel == IntPtr.Zero) return IntPtr.Zero;
+            foreach (var index in new[] { 39, 36 })
+            {
+                var grid = ResolvePath(panel, new[] { index });
+                if (grid == IntPtr.Zero || !TryReadMemory<UiElementBaseOffset>(grid, out var element) ||
+                    element.Self != grid || element.ParentPtr != panel) continue;
+                float width = element.UnscaledSize.X / InventoryColumns;
+                float height = element.UnscaledSize.Y / InventoryRows;
+                if (width > 0 && height > 0 && Math.Abs(width - height) <= 1f) return grid;
+            }
+            return IntPtr.Zero;
+        }
+
         private IntPtr FindSortSurface(bool stash)
         {
             var ui = Core.States.InGameStateObject.GameUi;
@@ -4226,7 +4245,7 @@ namespace StashUtility
             if (!stash)
             {
                 if (!IsElementVisible(ui.RightPanel.Address)) return IntPtr.Zero;
-                var grid = ResolvePath(ui.RightPanel.Address, new int[] { 5, 36 });
+                var grid = ResolveCharacterInventoryGrid(ResolvePath(ui.RightPanel.Address, new[] { 5 }));
                 return IsElementVisible(grid) ? grid : IntPtr.Zero;
             }
             if (!IsElementVisible(ui.LeftPanel.Address)) return IntPtr.Zero;
@@ -4578,10 +4597,14 @@ namespace StashUtility
         private static bool IsRoutedGemKind(string kind) =>
             kind == "Gem/Skills" || kind == "Gem/Supports" || kind == "Gem/Kalguuran";
 
+        private Dictionary<string, StashDestination> affinityDestinations;
+        private Dictionary<string, StashDestination> TransferRoutes =>
+            affinityTransferRunning && affinityDestinations != null ? affinityDestinations : Settings.TransferDestinations;
+
         private StashDestination GetGemDestination(string kind)
         {
             if (!IsRoutedGemKind(kind)) return null;
-            var destination = Settings.TransferDestinations?.GetValueOrDefault(kind);
+            var destination = TransferRoutes?.GetValueOrDefault(kind);
             return destination?.Disabled == true || string.IsNullOrWhiteSpace(destination?.TabName) ? null : destination;
         }
 
@@ -4592,10 +4615,10 @@ namespace StashUtility
 
         private StashDestination GetUniqueTabletDestination(string category)
         {
-            if (category == null || Settings.TransferDestinations == null) return null;
-            var destination = Settings.TransferDestinations.GetValueOrDefault("UniqueTablets/" + category);
+            if (category == null || TransferRoutes == null) return null;
+            var destination = TransferRoutes.GetValueOrDefault("UniqueTablets/" + category);
             if (destination == null || !destination.Disabled && string.IsNullOrWhiteSpace(destination.TabName))
-                destination = Settings.TransferDestinations.GetValueOrDefault("UniqueTablets");
+                destination = TransferRoutes.GetValueOrDefault("UniqueTablets");
             return destination?.Disabled == true || string.IsNullOrWhiteSpace(destination?.TabName) ? null : destination;
         }
 
@@ -4616,22 +4639,22 @@ namespace StashUtility
 
         private StashDestination GetEquipmentDestination(string kind)
         {
-            if (!IsEquipmentKind(kind) || Settings.TransferDestinations == null) return null;
+            if (!IsEquipmentKind(kind) || TransferRoutes == null) return null;
             // PDT jewels must not fall back to an ordinary jewel tab or the general Sapphire tab.
             if (kind.StartsWith("Jewels/", StringComparison.Ordinal) && kind.EndsWith("/TimeLost", StringComparison.Ordinal))
             {
-                var timeLostDestination = Settings.TransferDestinations.GetValueOrDefault(kind);
+                var timeLostDestination = TransferRoutes.GetValueOrDefault(kind);
                 return timeLostDestination?.Disabled == true || string.IsNullOrWhiteSpace(timeLostDestination?.TabName) ? null : timeLostDestination;
             }
             // Prefer the most specific configured metadata family, independent of the game's language.
-            var destination = Settings.TransferDestinations
+            var destination = TransferRoutes
                 .Where(pair => (pair.Value?.Disabled == true || !string.IsNullOrWhiteSpace(pair.Value?.TabName)) &&
                     (pair.Key == kind || kind.StartsWith(pair.Key + "/", StringComparison.Ordinal)))
                 .OrderByDescending(pair => pair.Key.Length).Select(pair => pair.Value).FirstOrDefault();
             if (destination != null) return destination.Disabled ? null : destination;
             string group = new[] { "Rings", "Amulets", "Belts", "Charms", "Jewels" }.Any(family =>
                 kind == family || kind.StartsWith(family + "/", StringComparison.Ordinal)) ? "Accessories" : "Equipment";
-            return Settings.TransferDestinations.TryGetValue(group, out destination) &&
+            return TransferRoutes.TryGetValue(group, out destination) &&
                 destination?.Disabled != true && !string.IsNullOrWhiteSpace(destination?.TabName) ? destination : null;
         }
 
@@ -4639,14 +4662,14 @@ namespace StashUtility
         {
             if (!IsEquipmentKind(kind)) return null;
             if (rarity != Rarity.Unique) return GetEquipmentDestination(kind);
-            var destination = Settings.TransferDestinations?.GetValueOrDefault("UniqueEquipment");
+            var destination = TransferRoutes?.GetValueOrDefault("UniqueEquipment");
             return destination?.Disabled == true || string.IsNullOrWhiteSpace(destination?.TabName) ? null : destination;
         }
 
         private static StashDestination SnapshotDestination(StashDestination destination, bool numbered = true)
         {
             if (destination?.Disabled == true || string.IsNullOrWhiteSpace(destination?.TabName)) return null;
-            return new StashDestination { TabName = destination.TabName, FolderName = destination.FolderName,
+            return new StashDestination { TabName = destination.TabName, FolderName = destination.FolderName, IsAutomatic = destination.IsAutomatic,
                 FolderPath = destination.FolderPath?.ToList() ?? new List<string>(),
                 OverflowTabNames = numbered ? (destination.OverflowTabNames ?? new List<string>()).ToList() : new List<string>() };
         }
@@ -4737,7 +4760,7 @@ namespace StashUtility
             stash = ResolvePath(gameUi.LeftPanel.Address, new int[] { 2, 0, 0, 0, 1 });
             var panel = ResolvePath(gameUi.RightPanel.Address, new int[] { 5 });
             if (!IsElementVisible(panel)) return false;
-            inventory = ResolvePath(panel, new int[] { 36 });
+            inventory = ResolveCharacterInventoryGrid(panel);
             // This grid is a layout container; its own visibility bit can be unset
             // while the inventory panel and its actual item slots remain visible.
             return IsElementVisible(stash) && inventory != IntPtr.Zero &&
@@ -5148,7 +5171,7 @@ namespace StashUtility
                         }
                         affinityEquipmentDestination = SnapshotDestination(destination);
                         if (mods.Rarity == Rarity.Unique)
-                            affinityUniqueFallbackDestination = SnapshotDestination(Settings.TransferDestinations.GetValueOrDefault("UniqueEquipmentOverflow"), false);
+                            affinityUniqueFallbackDestination = SnapshotDestination(TransferRoutes.GetValueOrDefault("UniqueEquipmentOverflow"), false);
                         affinityEquipmentTab = 0;
                         affinityEquipmentRouteResolved = false;
                         affinityNavigationElement = IntPtr.Zero;
@@ -5236,7 +5259,8 @@ namespace StashUtility
                 }
                 if (depth == folders.Count && !affinityEquipmentRouteResolved)
                 {
-                    if (folders.Count > 0 && GetTabPriority(destination.TabName) != null &&
+                    // Automatically matched series already exclude unrelated numbered tabs.
+                    if (!destination.IsAutomatic && folders.Count > 0 && GetTabPriority(destination.TabName) != null &&
                         entries.Any(entry => entry.name == destination.TabName))
                     {
                         var numbered = entries.Where(entry => GetTabPriority(entry.name) != null)
@@ -5308,7 +5332,7 @@ namespace StashUtility
                     int index = entries.FindIndex(entry => entry.page == page);
                     var row = rows[index];
                     var label = ResolvePath(row, new int[] { 0, 1 });
-                    if (!TryReadUiString(label, 0x360, out var currentName) || currentName != name ||
+                    if (!TryReadStashLabel(label, out var currentName) || currentName != name ||
                         !PluginUiElementReflection.TryGetAbsoluteRect(row, out var rowPos, out var rowSize))
                         throw new InvalidOperationException(PluginText.T("stashutility.transfer.equipment_control_unavailable", "The stash navigation control could not be identified."));
                     if (rowPos.Y < listPos.Y || rowPos.Y + rowSize.Y > listPos.Y + listSize.Y)
@@ -5338,7 +5362,7 @@ namespace StashUtility
                 if (!IsElementVisible(button)) return false;
                 var label = ResolvePath(button, new int[] { 0, 1 });
                 return TryReadUiString(label, 0x98, out var labelId) && labelId == "label" &&
-                    TryReadUiString(label, 0x360, out var text) && string.Equals(text, name, StringComparison.Ordinal);
+                    TryReadStashLabel(label, out var text) && string.Equals(text, name, StringComparison.Ordinal);
             }).ToList();
             return matches.Count == 1 ? matches[0] : IntPtr.Zero;
         }
@@ -5365,7 +5389,7 @@ namespace StashUtility
                 var node = new StashUiNode { Address = address, Parent = parent };
                 if (TryReadUiString(address, 0x98, out var id)) node.Id = id;
                 if ((node.Id == "label" || node.Id.EndsWith("_label", StringComparison.Ordinal)) &&
-                    TryReadUiString(address, 0x360, out var text)) node.Text = text;
+                    TryReadStashLabel(address, out var text)) node.Text = text;
                 long count = data.ChildrensPtr.TotalElements(IntPtr.Size);
                 if (count >= 0 && count <= 512)
                     foreach (var child in ReadStdVector<IntPtr>(data.ChildrensPtr))
@@ -5452,7 +5476,7 @@ namespace StashUtility
             foreach (var button in buttons)
             {
                 if (!IsElementVisible(button) ||
-                    !TryReadUiString(ResolvePath(button, new[] { 0 }), 0x360, out var text)) return IntPtr.Zero;
+                    !TryReadStashLabel(ResolvePath(button, new[] { 0 }), out var text)) return IntPtr.Zero;
                 string section = NormalizeModSearch(text).Trim() switch
                 {
                     "fragments" => "Fragments",
@@ -5928,7 +5952,7 @@ namespace StashUtility
                 if (gameUi == null || !IsElementVisible(gameUi.RightPanel.Address)) return;
                 panel = ResolvePath(gameUi.RightPanel.Address, new int[] { 5 });
                 if (!IsElementVisible(panel)) return;
-                var inventory = ResolvePath(panel, new int[] { 36 });
+                var inventory = ResolveCharacterInventoryGrid(panel);
                 // Layout-only grid containers can have no rectangle even while their item slots
                 // and inventory panel are visible. Button display must not depend on that rectangle.
                 hasGridBounds = inventory != IntPtr.Zero &&
@@ -6168,7 +6192,7 @@ namespace StashUtility
                 // Ange reuses the stash control; the exported panel title identifies her shop.
                 var title = ResolvePath(ui.LeftPanel.Address, new int[] { 1 });
                 merchant = TryReadUiString(title, 0x98, out var titleId) && titleId == "label_title" &&
-                    TryReadUiString(title, 0x360, out var titleText) &&
+                    TryReadStashLabel(title, out var titleText) &&
                     (titleText == "Marchand" || titleText == "Merchant");
             }
             catch (Exception) { return; }
@@ -6518,8 +6542,8 @@ namespace StashUtility
                 destination.SetFolders(new List<string>());
                 destination.IsAutomatic = false;
             }
-            AutoConfigureSpecializedDestinations(detectedStashTabs);
-            var ambiguousKinds = AutoConfigureEquipmentDestinations(detectedStashTabs);
+            AutoConfigureSpecializedDestinations(detectedStashTabs, Settings.TransferDestinations);
+            var ambiguousKinds = AutoConfigureEquipmentDestinations(detectedStashTabs, Settings.TransferDestinations);
             foreach (var kind in detectedStashTabs.SelectMany(tab => tab.ItemKinds.Keys).Distinct())
             {
                 if (UsesGameAffinity(kind)) continue;
@@ -6548,13 +6572,12 @@ namespace StashUtility
             SaveSettings();
         }
 
-        private void AutoConfigureSpecializedDestinations(List<DetectedStashTab> tabs)
+        private void AutoConfigureSpecializedDestinations(List<DetectedStashTab> tabs, Dictionary<string, StashDestination> routes)
         {
-            Settings.TransferDestinations ??= new Dictionary<string, StashDestination>();
             foreach (string kind in new[] { "Gem/Skills", "Gem/Supports", "Gem/Kalguuran", "UniqueTablets" })
             {
-                if (!Settings.TransferDestinations.TryGetValue(kind, out var gemDestination) || gemDestination == null)
-                    Settings.TransferDestinations[kind] = gemDestination = new StashDestination();
+                if (!routes.TryGetValue(kind, out var gemDestination) || gemDestination == null)
+                    routes[kind] = gemDestination = new StashDestination();
                 if (gemDestination.Disabled || !string.IsNullOrWhiteSpace(gemDestination.TabName)) continue;
                 var candidates = tabs.Where(tab => IsGemDestinationName(kind, tab.Name)).ToList();
                 if (candidates.Count != 1) continue;
@@ -6565,7 +6588,7 @@ namespace StashUtility
 
         private static readonly Dictionary<string, string[]> EquipmentRouteNames = new()
         {
-            ["Weapons"] = new[] { "armes principales", "armes principale", "primary weapons", "weapons" },
+            ["Weapons"] = new[] { "armes principales", "armes principale", "arme principale", "primary weapons", "weapons" },
             ["Weapons/OneHandWeapons/OneHandSwords"] = new[] { "epees a une main", "epees 1 main", "one handed swords", "one hand swords" },
             ["Weapons/TwoHandWeapons/TwoHandSwords"] = new[] { "epees a deux mains", "epees 2 mains", "two handed swords", "two hand swords" },
             ["Weapons/OneHandWeapons/OneHandAxes"] = new[] { "haches a une main", "haches 1 main", "one handed axes", "one hand axes" },
@@ -6615,14 +6638,13 @@ namespace StashUtility
             return System.Text.RegularExpressions.Regex.Replace(normalized, @"^\d+\s+|\s+\d+$", "").Trim();
         }
 
-        private HashSet<string> AutoConfigureEquipmentDestinations(List<DetectedStashTab> tabs)
+        private HashSet<string> AutoConfigureEquipmentDestinations(List<DetectedStashTab> tabs, Dictionary<string, StashDestination> routes)
         {
             var ambiguous = new HashSet<string>();
-            Settings.TransferDestinations ??= new Dictionary<string, StashDestination>();
             foreach (var group in EquipmentRouteNames)
             {
-                if (!Settings.TransferDestinations.TryGetValue(group.Key, out var destination) || destination == null)
-                    Settings.TransferDestinations[group.Key] = destination = new StashDestination();
+                if (!routes.TryGetValue(group.Key, out var destination) || destination == null)
+                    routes[group.Key] = destination = new StashDestination();
                 if (destination.Disabled || !string.IsNullOrWhiteSpace(destination.TabName)) continue;
                 var candidates = tabs.Where(tab => group.Value.Contains(NormalizeRouteName(tab.Name))).ToList();
                 if (candidates.Count == 0 && group.Key != "UniqueEquipmentOverflow")
@@ -6630,9 +6652,11 @@ namespace StashUtility
                         tab.Folders.Any(folder => group.Value.Contains(NormalizeRouteName(folder)))).ToList();
                 if (candidates.Count == 0) continue;
                 bool numbered = group.Key != "UniqueEquipmentOverflow";
-                var chain = numbered ? GetDestinationTabs(candidates[0], tabs) : new List<DetectedStashTab> { candidates[0] };
+                // A folder may contain several numbered series (e.g. Bagues and Bagues Breach).
+                // Only group matching names, still rejecting duplicate numbers or multiple folders.
+                var chain = numbered ? GetDestinationTabs(candidates[0], candidates) : new List<DetectedStashTab> { candidates[0] };
                 if (!candidates.All(chain.Contains)) { ambiguous.Add(group.Key); continue; }
-                SetDetectedDestination(destination, candidates[0], numbered, tabs);
+                SetDetectedDestination(destination, candidates[0], numbered, candidates);
                 destination.IsAutomatic = true;
             }
             return ambiguous;
@@ -6640,14 +6664,29 @@ namespace StashUtility
 
         private void DiscoverSpecializedDestinations(IntPtr header)
         {
-            // Resolve names only. Keep existing routes and None choices; do not rescan item contents.
-            if (TryDiscoverNamedStashTabs(header, out var tabs))
+            affinityDestinations = TryDiscoverNamedStashTabs(header, out var tabs) ? ResolveTransferRoutes(tabs) : null;
+        }
+
+        // Folder numbers and names can change between leagues. Resolve obsolete automatic
+        // routes for this transfer only. Never replace a manual choice or a disabled route.
+        private Dictionary<string, StashDestination> ResolveTransferRoutes(List<DetectedStashTab> tabs)
+        {
+            var routes = new Dictionary<string, StashDestination>();
+            foreach (var (kind, destination) in Settings.TransferDestinations ?? new Dictionary<string, StashDestination>())
             {
-                int configured = Settings.TransferDestinations?.Count(pair => !string.IsNullOrWhiteSpace(pair.Value?.TabName)) ?? 0;
-                AutoConfigureSpecializedDestinations(tabs);
-                AutoConfigureEquipmentDestinations(tabs);
-                if (Settings.TransferDestinations.Count(pair => !string.IsNullOrWhiteSpace(pair.Value?.TabName)) > configured) SaveSettings();
+                if (destination == null) continue;
+                if (destination.Disabled) { routes[kind] = destination; continue; }
+                if (string.IsNullOrWhiteSpace(destination.TabName)) continue;
+                var folders = destination.FolderPath?.Count > 0 ? destination.FolderPath :
+                    (string.IsNullOrEmpty(destination.FolderName) ? new List<string>() : new List<string> { destination.FolderName });
+                int matches = tabs.Count(t => t.Name == destination.TabName && t.Folders.SequenceEqual(folders));
+                if (matches == 1) routes[kind] = destination;
+                else if (matches > 1 || !destination.IsAutomatic)
+                    routes[kind] = new StashDestination { Disabled = true };
             }
+            AutoConfigureSpecializedDestinations(tabs, routes);
+            AutoConfigureEquipmentDestinations(tabs, routes);
+            return routes;
         }
 
         private bool TryDiscoverNamedStashTabs(IntPtr header, out List<DetectedStashTab> result)
@@ -6677,13 +6716,13 @@ namespace StashUtility
 
         private static bool IsGemDestinationName(string kind, string name)
         {
-            string normalized = NormalizeModSearch(name);
+            string normalized = System.Text.RegularExpressions.Regex.Replace(NormalizeModSearch(name), @"\s+", " ").Trim();
             return kind switch
             {
                 "Gem/Skills" => new[] { "aptitudes", "aptitude", "skills", "skill gems", "skill and spirit gems" }.Contains(normalized),
                 "Gem/Supports" => new[] { "soutiens", "soutien", "supports", "support", "support gems" }.Contains(normalized),
-                "Gem/Kalguuran" => new[] { "kalguuran", "kalguur", "kalguuran gems" }.Contains(normalized),
-                "UniqueTablets" => new[] { "fragment", "fragments" }.Contains(normalized),
+                "Gem/Kalguuran" => new[] { "kalguuran", "kalguur", "kalguuran gems", "kaalguriennes", "kalguuriennes" }.Contains(normalized),
+                "UniqueTablets" => new[] { "fragment", "fragments", "fragments tablettes" }.Contains(normalized),
                 _ => false
             };
         }
@@ -6716,7 +6755,7 @@ namespace StashUtility
             {
                 var label = ResolvePath(button, new[] { 0, 1 });
                 if (!TryReadUiString(label, 0x98, out var id) || id != "label" ||
-                    !TryReadUiString(label, 0x360, out var name) || !entries.Any(entry => entry.name == name)) continue;
+                    !TryReadStashLabel(label, out var name) || !entries.Any(entry => entry.name == name)) continue;
                 // Sibling buttons share a container, so their local positions give the visible order.
                 bool readable = TryReadMemory<UiElementBaseOffset>(button, out var buttonOffset) && buttonOffset.Self == button;
                 var position = new Vector2(buttonOffset.RelativePosition.X, buttonOffset.RelativePosition.Y);
@@ -6829,7 +6868,7 @@ namespace StashUtility
                     for (int i = 0; i < candidates.Length; i++)
                     {
                         var row = candidates[i];
-                        if (row == IntPtr.Zero || !TryReadUiString(ResolvePath(row, new int[] { 0, 1 }), 0x360, out var name) ||
+                        if (row == IntPtr.Zero || !TryReadStashLabel(ResolvePath(row, new int[] { 0, 1 }), out var name) ||
                             string.IsNullOrWhiteSpace(name)) return false;
                         candidateNames[i] = name;
                     }
@@ -7195,12 +7234,12 @@ namespace StashUtility
                         spDebug.Status = $"StashTabsContainer path resolution failed for path: {spDebug.StashTabsPath}";
                     }
 
-                    // 3. Process Character Inventory Panel if open: RightPanel -> 5 -> 36
+                    // 3. Process the character inventory grid if open.
                     if (gameUi.RightPanel.Address != IntPtr.Zero && IsElementVisible(gameUi.RightPanel.Address))
                     {
                         var inventoryPanelSP = ResolvePath(gameUi.RightPanel.Address, new int[] { 5 });
                         var inventoryGridRoot = (inventoryPanelSP != IntPtr.Zero && IsElementVisible(inventoryPanelSP))
-                            ? ResolvePath(inventoryPanelSP, new int[] { 36 })
+                            ? ResolveCharacterInventoryGrid(inventoryPanelSP)
                             : IntPtr.Zero;
                         if (inventoryGridRoot != IntPtr.Zero)
                         {
@@ -9032,6 +9071,11 @@ namespace StashUtility
                 DumpUiTreeRecursive(kids[i], prefix + $"  [{i}] ", depth + 1, sb, visited);
             }
         }
+
+        // The stash title and tab captions use the displayed label string. Keep the
+        // older layout for clients where that string is still at +0x360.
+        private bool TryReadStashLabel(IntPtr address, out string text) =>
+            TryReadUiString(address, 0x490, out text) || TryReadUiString(address, 0x360, out text);
 
         private bool TryReadUiString(IntPtr address, int offset, out string text, bool multiline = false)
         {
