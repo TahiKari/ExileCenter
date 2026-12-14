@@ -631,7 +631,7 @@ namespace LootValue
                 {
                     // The client may show a translated name while the price source uses English.
                     var name = baseComp.BaseItemName.Trim();
-                    var id = GetPriceLookupKey(item);
+                    var id = Path.GetFileName(item.Path ?? string.Empty);
                     var priceName = PoeNinjaPriceFetcher.TryResolveDisplayName(id, out var mapped) ? mapped : name;
                     if (this.groundTagNames.TryGetValue(name, out var previous) && previous != priceName)
                         priceName = name;
@@ -1363,20 +1363,6 @@ namespace LootValue
 
         /// <summary>Resolve an item's display value + label text. Uniques price by icon art (revealing
         /// unidentified ones); everything else by base-type name.</summary>
-        private static string GetPriceLookupKey(Item item)
-        {
-            var path = item.Path ?? string.Empty;
-            // Some currency quotes are indexed by icon (e.g. CurrencyRerollSocketNumbers01).
-            if (path.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase) &&
-                item.TryGetComponent<RenderItem>(out var renderItem))
-            {
-                var art = ExtractArtBasename(renderItem.ResourcePath);
-                if (PoeNinjaPriceFetcher.TryResolveDisplayName(art, out _)) return art;
-            }
-
-            return path[(path.LastIndexOf('/') + 1)..];
-        }
-
         private bool TryPriceItem(Item item, out double valueEx, out string label, bool includeUniqueName = true)
         {
             valueEx = 0;
@@ -1387,7 +1373,7 @@ namespace LootValue
 
             var baseName = item.TryGetComponent<Base>(out var baseComp) ? baseComp.BaseItemName?.Trim() ?? string.Empty : string.Empty;
             var fullItemPath = item.Path ?? string.Empty;
-            var internalName = GetPriceLookupKey(item);
+            var internalName = Path.GetFileName(fullItemPath);
 
             var itemName = baseName;
             if (rarity == Rarity.Unique && item.TryGetComponent<RenderItem>(out var renderItem))

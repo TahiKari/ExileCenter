@@ -93,6 +93,25 @@ namespace LootValue
 
         private static readonly Dictionary<string, string> DefaultPathBasenames = new(StringComparer.OrdinalIgnoreCase)
         {
+            // Icon-derived keys can be shared across tiers. Prefer the actual currency metadata.
+            ["currencyaddskillgemsocket3"] = "Lesser Jeweller's Orb",
+            ["currencyaddskillgemsocket4"] = "Greater Jeweller's Orb",
+            ["currencyaddskillgemsocket5"] = "Perfect Jeweller's Orb",
+            ["currencyaddmodtomagic"] = "Orb of Augmentation",
+            ["currencyaddmodtomagic2"] = "Greater Orb of Augmentation",
+            ["currencyaddmodtomagic3"] = "Perfect Orb of Augmentation",
+            ["currencyupgradetomagic"] = "Orb of Transmutation",
+            ["currencyupgradetomagic2"] = "Greater Orb of Transmutation",
+            ["currencyupgradetomagic3"] = "Perfect Orb of Transmutation",
+            ["currencyupgrademagictorare"] = "Regal Orb",
+            ["currencyupgrademagictorare2"] = "Greater Regal Orb",
+            ["currencyupgrademagictorare3"] = "Perfect Regal Orb",
+            ["currencyaddmodtorare"] = "Exalted Orb",
+            ["currencyaddmodtorare2"] = "Greater Exalted Orb",
+            ["currencyaddmodtorare3"] = "Perfect Exalted Orb",
+            ["currencyrerollrare"] = "Chaos Orb",
+            ["currencyrerollrare2"] = "Greater Chaos Orb",
+            ["currencyrerollrare3"] = "Perfect Chaos Orb",
             ["goldenuniquecharm"] = "Rite of Passage",
             ["silveruniquecharm"] = "The Fall of the Axe",
             ["stoneuniquecharm"] = "For Utopia",
