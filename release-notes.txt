@@ -1,7 +1,7 @@
-ExileCenter 1.25.5
+ExileCenter 1.25.6
 
-Le profil des nouvelles installations affiche les trajets vers les objectifs de quête et de mécanique sur la minicarte et la grande carte. Le suivi est activé pour 46 types d’icônes supplémentaires, dont les arènes de boss, les escaliers et les marqueurs d’expédition.
+Correction du plantage au démarrage d’Atlas sur les nouvelles installations. Le profil fourni enregistre les sept groupes de cartes au format attendu par le plugin.
 
-Les monstres rares ont une barre de vie jaune au-dessus de la tête. Les uniques, dont les boss classés comme uniques, ont une barre orange. Les barres des monstres normaux et magiques sont désactivées par défaut.
+Si une version précédente a déjà créé le fichier mapgroups.json au format « value », Atlas récupère les groupes et les enregistre au format liste lors de la prochaine sauvegarde. Les groupes personnalisés sont conservés.
 
-Les mises à jour conservent les profils existants. Pour ajuster ces options, ouvrez le menu F11, puis Radar ou Barres de vie → Monstres.
+Si le démarrage propose la mise à jour, acceptez-la pour conserver vos réglages. Pour une première installation, extrayez le ZIP complet de la 1.25.6 dans un dossier vide puis lancez ExileCenter.exe.

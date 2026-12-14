@@ -73,6 +73,7 @@ internal static partial class UpdateChecks
         if (Path.GetFileName(Environment.ProcessPath)!.Equals("ExileCenter.exe", StringComparison.OrdinalIgnoreCase))
         { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "restart-ok.txt"), "harmless fixture restarted"); return 0; }
         if (args.Contains("--wait-owner")) { await Task.Delay(2500); return 0; }
+        if (args.Length == 2 && args[0] == "--atlas-startup") { AtlasStartupCheck(args[1]); return 0; }
         if (args.Length == 2 && args[0] == "--camera-zoom") { CameraZoomSettingsCheck(args[1]); return 0; }
         if (args.Length == 2 && args[0] == "--update-text") { UpdateTextCheck(args[1]); return 0; }
         if (args.Contains("--onedrive")) { await RunOneDriveChecks(); return 0; }
@@ -83,7 +84,7 @@ internal static partial class UpdateChecks
         if (args.Contains("--public-package")) await PublicPackageCheck(); else await RunChecks();
         return 0;
     }
-    static void UpdateTextCheck(string runtime)
+    static Assembly LoadRuntime(string runtime)
     {
         runtime = Path.GetFullPath(runtime);
         System.Runtime.Loader.AssemblyLoadContext.Default.Resolving += (_, name) =>
@@ -91,7 +92,11 @@ internal static partial class UpdateChecks
             string path = Path.Combine(runtime, name.Name + ".dll");
             return File.Exists(path) ? Assembly.LoadFrom(path) : null;
         };
-        var assembly = Assembly.LoadFrom(Path.Combine(runtime, "ExileCenter.dll"));
+        return Assembly.LoadFrom(Path.Combine(runtime, "ExileCenter.dll"));
+    }
+    static void UpdateTextCheck(string runtime)
+    {
+        var assembly = LoadRuntime(runtime);
         updates = assembly.GetType("ExileCenter.LocalUpdates", true)!;
         packageType = updates.GetNestedType("Package", BindingFlags.NonPublic)!;
         const string notes = "Caméra : de 50 % et 300 % à 100 %.\nLittéral : %s %n %08x %% ; accents : é è à ç.";
@@ -171,15 +176,43 @@ internal static partial class UpdateChecks
         Console.WriteLine(passed + " release numbering and update compatibility checks passed.");
     }
 
+    static void AtlasStartupCheck(string runtime)
+    {
+        runtime = Path.GetFullPath(runtime);
+        var root = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "atlas-" + Guid.NewGuid().ToString("N")));
+        Directory.SetCurrentDirectory(root.FullName);
+        var assembly = LoadRuntime(runtime);
+        var seed = assembly.GetType("ExileCenter.Utils.JsonHelper", true)!.GetMethod("InitializeDefaultSettings")!;
+        var atlas = Assembly.LoadFrom(Path.Combine(runtime, "Plugins", "Atlas", "Atlas.dll")).GetType("Atlas.Atlas", true)!;
+        var directory = Path.Combine(root.FullName, "Plugins", "Atlas");
+        var file = Path.Combine(directory, "config", "mapgroups.json");
+        void StartAndSave()
+        {
+            seed.Invoke(null, new object[] { root.FullName });
+            var plugin = Activator.CreateInstance(atlas)!;
+            atlas.GetField("DllDirectory")!.SetValue(plugin, directory);
+            atlas.GetMethod("OnEnable")!.Invoke(plugin, new object[] { false });
+            atlas.GetMethod("SaveSettings")!.Invoke(plugin, null);
+            atlas.GetMethod("OnDisable")!.Invoke(plugin, null);
+        }
+
+        seed.Invoke(null, new object[] { root.FullName });
+        using var fresh = JsonDocument.Parse(File.ReadAllText(file));
+        Check(fresh.RootElement.ValueKind == JsonValueKind.Array, "Atlas receives a list on first start");
+        StartAndSave();
+        File.WriteAllText(file, """{"value":[{"Name":"Custom","Maps":["A","B"]}],"Count":1}""");
+        StartAndSave();
+        StartAndSave();
+        using var saved = JsonDocument.Parse(File.ReadAllText(file));
+        var group = saved.RootElement.EnumerateArray().Single();
+        Check(group.GetProperty("Name").GetString() == "Custom" && group.GetProperty("Maps")[1].GetString() == "B",
+            "Atlas keeps custom groups after upgrading a wrapped profile and restarting");
+    }
+
     static void CameraZoomSettingsCheck(string runtime)
     {
         runtime = Path.GetFullPath(runtime);
-        System.Runtime.Loader.AssemblyLoadContext.Default.Resolving += (_, name) =>
-        {
-            string dependency = Path.Combine(runtime, name.Name + ".dll");
-            return File.Exists(dependency) ? Assembly.LoadFrom(dependency) : null;
-        };
-        var core = Assembly.LoadFrom(Path.Combine(runtime, "ExileCenter.dll")).GetType("ExileCenter.Core", true)!;
+        var core = LoadRuntime(runtime).GetType("ExileCenter.Core", true)!;
         var process = core.GetProperty("Process")!.GetValue(null)!;
         Check((uint)process.GetType().GetProperty("Pid")!.GetValue(process)! == 0, "isolated fixture is not attached to any game process");
         var type = Assembly.LoadFrom(Path.Combine(runtime, "Plugins", "CameraZoom", "CameraZoom.dll")).GetType("CameraZoom.CameraZoomCore", true)!;

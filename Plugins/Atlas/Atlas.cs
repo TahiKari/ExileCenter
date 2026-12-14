@@ -372,7 +372,12 @@ namespace Atlas
 
             if (File.Exists(MapGroupsPathname))
             {
-                var groups = JsonConvert.DeserializeObject<List<MapGroupSettings>>(File.ReadAllText(MapGroupsPathname));
+                var data = JsonConvert.DeserializeObject<JToken>(File.ReadAllText(MapGroupsPathname));
+                // Older bundled profiles wrapped the list in { "value": [...], "Count": n }.
+                if (data is JObject wrapper && wrapper["value"] is JArray wrappedGroups)
+                    data = wrappedGroups;
+
+                var groups = data?.ToObject<List<MapGroupSettings>>();
                 if (groups != null)
                     Settings.MapGroups = groups;
                 return;
