@@ -35,7 +35,8 @@
 
   "exp.planner_caption": "Planificateur de chaîne d'explosifs",
   "exp.show_planner": "Afficher le planificateur d'itinéraire",
-  "exp.planner_hint": "Une fenêtre de planification apparaît tant que l'ATH des explosifs est visible en jeu",
+  "exp.planner_hint": "Le premier itinéraire est calculé automatiquement. Cliquez sur Lancer pour le recalculer.",
+  "exp.wait_start": "Détonateur d’Expédition non détecté. Rapprochez-vous du détonateur.",
   "exp.reward_profile": "Profil récompense / cible",
   "exp.buff_profile": "Profil d'effets de relique",
   "exp.show_grid_value": "Afficher la valeur de la grille",

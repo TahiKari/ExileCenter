@@ -119,8 +119,9 @@ namespace RunecraftHelper
         // is exactly the trap the +1 rule above exists to avoid.
         private const int StatMapExpeditionPlacementRangePct = 13686;
 
-        private const string ExpDetonatorPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionDetonator";
-        private const string ExpExplosivePath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionExplosive";
+        // Match the device name independently of the encounter's metadata directory.
+        private const string ExpDetonatorPath = "/ExpeditionDetonator";
+        private const string ExpExplosivePath = "/ExpeditionExplosive";
         private const string ExpMarkerPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionMarker";
         private const string ExpRelicPath = "Metadata/MiscellaneousObjects/Expedition/ExpeditionRelic";
         private const string ExpMonolithPath = "Expedition2Encounter";
@@ -397,8 +398,8 @@ namespace RunecraftHelper
         private int expTotalCharges;        // placement state +0x68 (max charges for the map)
         private int expPlacedFromCtrl;      // placement state +0x40 placed-vector count
         private int expPlacedFromEntities;  // distinct ExpeditionExplosive entity ids seen this area (accumulated)
-        private readonly HashSet<uint> expPlacedIds = new();  // every placed-charge id seen — accumulates, so the
-                                                              // count is right even for charges placed far apart
+        // Entity IDs increase in placement order. Keep the actual positions outside the awake bubble.
+        private readonly SortedList<uint, (Vector2 Pos, float Z)> expPlaced = new();
         private bool expCtrlResolved;
         private string expCtrlSource = "none";  // which path resolved the controller (debug/diagnostics)
         private IntPtr expCtrlVtable;           // captured once for the drift-recovery scan to match against
@@ -504,6 +505,9 @@ namespace RunecraftHelper
         private int expRouteCovered;
         private int expRouteTargets;
         private string expRouteFingerprint = string.Empty;
+        private string expInitialFingerprint = string.Empty;
+        private DateTime expInitialReadyUtc;
+        private int expAreaGeneration;
 
         // ── Background route compute ─────────────────────────────────────────
         // ComputeExpeditionRoute's A* is too heavy for the render thread (the UI froze on "Run"). The Run
@@ -824,15 +828,20 @@ namespace RunecraftHelper
                 this.expSpineZs.Clear();
                 this.expSpineAnchorIdx.Clear();
                 this.expRouteFingerprint = string.Empty;
+                this.expInitialFingerprint = string.Empty;
                 this.expPlacedMax = 0;
                 this.expHudTotal = 0;
                 this.expHudRemaining = 0;
-                this.expPlacedIds.Clear();
+                this.expPlaced.Clear();
                 this.expGateFootprints.Clear();
 
                 // Drop any in-flight / pending background plan from the previous area (a late result would be
                 // stale; the fingerprint would flag it anyway, but clear so the button doesn't stick on "Cooking").
-                lock (this.expResultLock) { this.expPendingResult = null; }
+                lock (this.expResultLock)
+                {
+                    this.expAreaGeneration++;
+                    this.expPendingResult = null;
+                }
                 this.expComputing = false;
 
                 // Map modifiers are per-map and auto-detected from the AreaInstance each scan
@@ -892,7 +901,7 @@ namespace RunecraftHelper
                     // ("Dormant Burrower"), so it must also reach the remnant classification below.
                 }
 
-                if (path.Equals(ExpDetonatorPath, StringComparison.OrdinalIgnoreCase))
+                if (path.EndsWith(ExpDetonatorPath, StringComparison.OrdinalIgnoreCase))
                 {
                     this.expHasDetonator = true;
                     this.expDetonatorPos = pos;
@@ -915,11 +924,9 @@ namespace RunecraftHelper
                     continue;
                 }
 
-                if (path.Equals(ExpExplosivePath, StringComparison.OrdinalIgnoreCase))
+                if (path.EndsWith(ExpExplosivePath, StringComparison.OrdinalIgnoreCase))
                 {
-                    // Accumulate the id (placed charges don't move/despawn mid-dig) so the count survives walking
-                    // away from earlier charges AND grows when you place a new one far from the rest.
-                    this.expPlacedIds.Add(e.Id);
+                    this.expPlaced[e.Id] = (pos, groundZ);
                     charges.Add((pos, world, e.Id));
                     continue;
                 }
@@ -1018,7 +1025,7 @@ namespace RunecraftHelper
             }
 
             // Placed count = distinct charge ids accumulated this area (NOT just those awake this scan).
-            this.expPlacedFromEntities = this.expPlacedIds.Count;
+            this.expPlacedFromEntities = this.expPlaced.Count;
 
             // Walkable context (snapshot once per scan) for the A* distances.
             var data = area.GridWalkableData;
@@ -1123,7 +1130,7 @@ namespace RunecraftHelper
             // on the controller too was the bug: cancelling all charges left expPlacedMax latched high → the plan
             // showed "Route complete" forever (survived GH restart because the controller re-reported the latched
             // value during the un-place, then we clamped it).
-            this.expPlacedMax = this.expCtrlResolved ? rawPlaced : Math.Max(this.expPlacedMax, rawPlaced);
+            this.UpdatePlacedCharges(rawPlaced);
 
             this.expScanStatus = canWalk ? $"{this.expItems.Count} items" : $"{this.expItems.Count} items (no walkable grid)";
         }
@@ -1480,7 +1487,7 @@ namespace RunecraftHelper
             ulong f = (ulong)first;
             if (f < 0x10000 || f > 0x7FFFFFFFFFFFul) return false;
             long span = last - first;
-            if (span < 0 || (span % 8) != 0) return false;
+            if (span < 0 || span > 64 * 8 || (span % 8) != 0) return false;
             placed = (int)(span / 8);
             return true;
         }
@@ -1510,8 +1517,7 @@ namespace RunecraftHelper
                 if (t >= 1 && t <= 64) total = t;
             }
 
-            this.TryReadPlacedCount(state, out placed);
-            return true;
+            return total > 0 && this.TryReadPlacedCount(state, out placed) && placed <= total;
         }
 
         // Read the explosive-counter HUD's displayed number = explosives REMAINING (max − placed). RE path
@@ -1915,7 +1921,7 @@ namespace RunecraftHelper
         // A cheap fingerprint of everything the route depends on (modifier sliders, reward weights, the
         // detonator anchor, the discovered targets, the charge budget). The planner compares it against the
         // fingerprint captured at the last "Run" to tell the user the plan is stale — the heavy A* recompute
-        // itself runs ONLY when Run is pressed (editing weights/sliders must stay lag-free).
+        // itself stays manual after the initial plan (editing weights/sliders must stay lag-free).
         private string BuildRouteFingerprint()
         {
             var s = this.Settings;
@@ -1986,6 +1992,16 @@ namespace RunecraftHelper
         // count (see ScanExpedition): controller vector / HUD-derived / awake-entity count, clamped so it never
         // drops when earlier placements fall out of the awake list as you advance.
         private int ExpNextIndex() => this.expPlacedMax;
+
+        private void UpdatePlacedCharges(int rawPlaced)
+        {
+            this.expPlacedMax = this.expCtrlResolved ? rawPlaced : Math.Max(this.expPlacedMax, rawPlaced);
+            // Cancel removes the most recent placements. Do not retain their markers or
+            // let them inflate the fallback count when the controller goes out of range.
+            while (this.expPlaced.Count > this.expPlacedMax)
+                this.expPlaced.RemoveAt(this.expPlaced.Count - 1);
+            this.expPlacedFromEntities = this.expPlaced.Count;
+        }
 
         // Snapshot every input the route planner needs, on the render thread, so the background Task never
         // touches live game state (the walk grid and target cache are mutated by scans on the main thread).
@@ -2156,6 +2172,7 @@ namespace RunecraftHelper
         {
             if (this.expComputing) return;
             var inp = this.BuildRouteInputs();
+            int generation = this.expAreaGeneration;
             this.expComputing = true;
             Task.Run(() =>
             {
@@ -2164,6 +2181,7 @@ namespace RunecraftHelper
                 catch { res = new ExpRouteResult(); }   // a bg-thread throw must never take the plugin down
                 lock (this.expResultLock)
                 {
+                    if (generation != this.expAreaGeneration) return;
                     this.expPendingResult = res;
                     this.expPendingFingerprint = fingerprint;
                 }
@@ -3154,32 +3172,9 @@ namespace RunecraftHelper
             return bestOrd;
         }
 
-        // FULL route on the in-game LARGE map (Tab): white dot = anchor, gold line = order, blue numbered
-        // dots = placement points. Uses the same Radar large-map projection as the monolith map labels
-        // (replicated in DrawMonolithMapLabels). Hidden unless the large map is open.
-        private void DrawExpeditionRouteLargeMap()
+        // DrawOnActiveMap supplies the same calibrated projection and clip as the reward labels.
+        private void DrawExpeditionRoute(Vector2 center, Vector2 trackingPos, float trackingHeight, float cos, float sin, bool mini)
         {
-            if (this.expRoute.Count == 0) return;
-
-            var gameUi = Core.States.InGameStateObject.GameUi;
-            var largeMap = gameUi.LargeMap;
-            if (largeMap == null || !largeMap.IsVisible || gameUi.WorldMapPanel.IsVisible) return;
-
-            if (!this.GetTrackingPosAndHeight(out var trackingPos, out var trackingHeight)) return;
-
-            var baseRes = UiElementBaseFuncs.BaseResolution;
-            double baseDiag = Math.Sqrt(((double)baseRes.X * baseRes.X) + ((double)baseRes.Y * baseRes.Y));
-            double diag = baseDiag * largeMap.Size.Y / baseRes.Y;
-            if (diag <= 0) return;
-            float scale = this.Settings.MapValueScaleMultiplier * largeMap.Zoom * 0.187812f;
-            if (scale <= 0) return;
-            float mapScale = 240f / scale;
-            float cos = (float)(diag * Math.Cos(MapCameraAngle) / mapScale);
-            float sin = (float)(diag * Math.Sin(MapCameraAngle) / mapScale);
-            var center = largeMap.Center + largeMap.Shift + largeMap.DefaultShift;
-            center.X += 0.6f + this.Settings.MapValueXOffset;
-            center.Y += 0.3f + this.Settings.MapValueYOffset;
-
             Vector2 Project(Vector2 grid, float worldZ)
             {
                 var d = grid - trackingPos;
@@ -3190,7 +3185,7 @@ namespace RunecraftHelper
             var dl = ImGui.GetForegroundDrawList();
             int nextIndex = this.ExpNextIndex();
             var prev = Project(this.expDetonatorPos, this.expDetonatorWorld.Z);
-            dl.AddCircleFilled(prev, 4f, 0xFFFFFFFFu);
+            if (this.expHasDetonator) dl.AddCircleFilled(prev, 4f, 0xFFFFFFFFu);
 
             // Router spine polyline (Algorithm 1): the walkable line the player follows, drawn UNDER the charges so
             // route and placement read as two separate things. Thin cyan; only when the debug toggle is on.
@@ -3206,46 +3201,52 @@ namespace RunecraftHelper
                 }
             }
 
-            // Faint blast circle per planned charge (around the placement point), so overlapping coverage of the
-            // same target by two charges is directly visible on the map.
+            // Never paint a planned position as an observed one. If the player entered
+            // mid-chain, show the known positions without guessing their sequence numbers.
             float effRadiusMap = this.ExpBaseBlastRadius() * (1f + (this.Settings.ExpBlastRadiusPct / 100f));
-            for (int i = 0; i < this.expRoute.Count; i++)
+            bool complete = this.expPlaced.Count == nextIndex;
+            bool link = this.expHasDetonator && complete;
+            void DrawPoint(Vector2 c, float cz, int index, bool placed)
             {
-                var c = this.expRoute[i].Grid;
-                float cz = this.expRoute[i].World.Z;
                 Vector2 ringPrev = default;
                 for (int k = 0; k <= 24; k++)
                 {
                     double a = 2.0 * Math.PI * k / 24;
                     var rp = Project(new Vector2(c.X + (effRadiusMap * (float)Math.Cos(a)),
                                                  c.Y + (effRadiusMap * (float)Math.Sin(a))), cz);
-                    if (k > 0) dl.AddLine(ringPrev, rp, 0x3300D7FFu, 1f);   // faint yellow
+                    if (k > 0) dl.AddLine(ringPrev, rp, placed ? 0x66FFDD00u : 0x3300D7FFu, 1f);
                     ringPrev = rp;
                 }
-            }
-
-            for (int i = 0; i < this.expRoute.Count; i++)
-            {
-                var p = this.expRoute[i];
-                var sc = Project(p.Grid, p.World.Z);
-                bool placed = i < nextIndex;
-                bool current = i == nextIndex;
-                uint lineCol = placed ? 0x55888888u : 0xFF00D7FFu;
-                uint dotCol = placed ? 0xFF888888u : current ? 0xFF00FF00u : 0xFF3030FFu;
-                dl.AddLine(prev, sc, lineCol, 2f);
+                var sc = Project(c, cz);
+                bool current = !placed && index == nextIndex;
+                uint dotCol = placed ? 0xFFFFDD00u : current ? 0xFF00FF00u : 0xFF3030FFu;
+                if (link) dl.AddLine(prev, sc, placed ? 0xCCFFDD00u : 0xFF00D7FFu, 2f);
+                prev = sc;
+                link = !placed || complete;
                 dl.AddCircleFilled(sc, current ? 8f : 6f, dotCol);
-                string num = (i + 1).ToString();
+                if (placed && !complete) return;
+                string num = (index + 1).ToString();
                 var ts = ImGui.CalcTextSize(num);
                 dl.AddText(sc - (ts * 0.5f) + new Vector2(1f, 1f), 0xFF000000u, num);
                 dl.AddText(sc - (ts * 0.5f), 0xFFFFFFFFu, num);
-                prev = sc;
+            }
+
+            for (int i = 0; i < this.expPlaced.Count; i++)
+            {
+                var p = this.expPlaced.Values[i];
+                DrawPoint(p.Pos, p.Z, i, true);
+            }
+            for (int i = nextIndex; i < this.expRoute.Count; i++)
+            {
+                var p = this.expRoute[i];
+                DrawPoint(p.Grid, p.World.Z, i, false);
             }
         }
 
         // Paint each path-blocker's footprint on the large map (Tab) so you can confirm visually which passages
         // are walled off until a blast destroys the blocker. Red translucent cells = the hole a blocked blocker
         // punches in the walkable grid; a small red ring marks the blocker centre, green if already open. Shares
-        // DrawExpeditionRouteLargeMap's projection. Visualization only — the route planner ignores these for now.
+        // DrawExpeditionRoute's projection. Visualization only — the route planner ignores these for now.
         private void DrawExpeditionGatesLargeMap()
         {
             if (this.expGates.Count == 0) return;
@@ -3942,36 +3943,54 @@ namespace RunecraftHelper
             return confirmed;
         }
 
-        // Route-planner window. Auto-shows while there's an ExpeditionDetonator on the map (i.e. you're in an
-        // expedition), holding the map-modifier sliders, the monolith value threshold, and the reward-marker
-        // toggles. Gated on the DETONATOR ENTITY (robust, sticky per area) rather than the in-game ExplosiveCounter
-        // HUD widget (GameUi→[97][9][17][1]): that UI index path DRIFTS between map loads (see memory) and
-        // intermittently failed to resolve, hiding the planner even while the HUD was clearly on screen.
+        // Wait for a stable scan before computing the first route. Once a plan exists,
+        // leave subsequent changes to Run so the path cannot shift under the player.
+        private bool InitialRouteReady(string fingerprint, DateTime now)
+        {
+            if (this.expComputing || this.expRoute.Count != 0 || this.expTargetCache.Count == 0 ||
+                fingerprint == this.expRouteFingerprint) return false;
+            if (fingerprint != this.expInitialFingerprint)
+            {
+                this.expInitialFingerprint = fingerprint;
+                this.expInitialReadyUtc = now.AddSeconds(1);
+            }
+
+            return now >= this.expInitialReadyUtc;
+        }
+
         private void DrawExpeditionPlannerWindow()
         {
-            if (!this.expHasDetonator)
-                return;
-
-            // Once the detonator is pressed the dig is underway and the plan is frozen — hide the planner;
-            // there's nothing left to decide. (Sticky per area; resets on the next expedition.)
-            if (this.expDetonatorActivated)
-                return;
+            if (this.expDetonatorActivated) return;
+            if (!this.expHasDetonator && this.expPlaced.Count == 0 &&
+                !this.expItems.Exists(it => it.Kind is ExpKind.Marker or ExpKind.Remnant or ExpKind.Monolith)) return;
 
             // Swap in a background plan if the planner Task finished since last frame (main-thread only).
             this.ApplyPendingRouteResult();
 
-            // Draw the cached route every frame (cheap). The heavy A* recompute runs on a background Task ONLY
-            // when the Run button is pressed (below) — so dragging sliders / typing weights never triggers a
-            // re-plan and stays lag-free. Full chain on the large map (Tab); next placement marker in the world.
-            this.DrawExpeditionRouteLargeMap();
+            if (this.expRoute.Count > 0 || this.expPlaced.Count > 0)
+                this.DrawOnActiveMap(this.DrawExpeditionRoute);
             this.DrawExpeditionNextPointWorld();
+
+            ImGui.SetNextWindowSize(new Vector2(340f, 0f), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowCollapsed(false, ImGuiCond.Once);
+            string title = this.Loc.Title("exp.planner_title", "Expedition Planner", "RunecraftExpeditionPlanner");
+            if (!this.expHasDetonator)
+            {
+                if (ExileCenter.Ui.ImGuiTheme.BeginWindow(title))
+                {
+                    ImGui.PushTextWrapPos(0f);
+                    ImGui.TextUnformatted(this.L("exp.wait_start", "Waiting for the Expedition detonator. Move closer to it."));
+                    ImGui.PopTextWrapPos();
+                }
+                ImGui.End();
+                return;
+            }
 
             var s = this.Settings;
 
-            // The plan is "stale" when anything it depends on changed since the last Run (or after an area
-            // change, which clears the stored fingerprint). Only Run -- the button or its hotkey -- recomputes.
             string routeFp = this.BuildRouteFingerprint();
             bool routeStale = routeFp != this.expRouteFingerprint;
+            if (this.InitialRouteReady(routeFp, DateTime.UtcNow)) this.LaunchRouteCompute(routeFp);
 
             // Hotkey equivalent of the Run button. It sits ABOVE ImGui.Begin on purpose: a collapsed window (or
             // one dragged off-screen) returns false from Begin, and those are exactly the cases where reaching
@@ -3986,8 +4005,7 @@ namespace RunecraftHelper
                 this.LaunchRouteCompute(routeFp);
             }
 
-            ImGui.SetNextWindowSize(new Vector2(340f, 0f), ImGuiCond.FirstUseEver);
-            if (!ExileCenter.Ui.ImGuiTheme.BeginWindow(this.Loc.Title("exp.planner_title", "Expedition Planner", "RunecraftExpeditionPlanner")))
+            if (!ExileCenter.Ui.ImGuiTheme.BeginWindow(title))
             {
                 ImGui.End();
                 return;
@@ -4069,7 +4087,7 @@ namespace RunecraftHelper
             }
 
             ImGui.SeparatorText(this.L("exp.map_mods", "Map modifiers (auto)"));
-            ImGui.Text(this.LF("exp.map_mods_values", "Placement dist +%: {0}    Blast radius +%: {1}", s.ExpPlacementDistancePct, s.ExpBlastRadiusPct));
+            ImGui.TextUnformatted(this.LF("exp.map_mods_values", "Placement dist +%: {0}    Blast radius +%: {1}", s.ExpPlacementDistancePct, s.ExpBlastRadiusPct));
             ImGui.TextDisabled(this.L("exp.map_mods_hint", "auto-detected from the map's Expedition modifiers"));
             float effDist = this.ExpBasePlacementDistance() * (1f + (s.ExpPlacementDistancePct / 100f));
             float effRadius = this.ExpBaseBlastRadius() * (1f + (s.ExpBlastRadiusPct / 100f));

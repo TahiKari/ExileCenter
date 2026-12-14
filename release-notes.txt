@@ -1,5 +1,7 @@
-ExileCenter 1.25.7
+ExileCenter 1.25.8
 
-Expédition — Le panneau Monolith Rewards reconnaît de nouveau les runes des stèles et affiche les récompenses déjà choisies, même sans estimation de prix. Le filtre de valeur reste appliqué au détail du tableau.
+Expédition — Le planificateur se déplie à sa première apparition. Après détection du détonateur et des cibles, le premier itinéraire est calculé automatiquement avec vos réglages. Le bouton « Lancer » permet de le recalculer.
 
-La minicarte affiche la rune, la récompense et sa valeur lorsqu’elle est connue. Un « ? » devant la récompense signale une possibilité avant le choix. L’option « Dessiner la valeur sur la superposition de carte » contrôle cet affichage.
+Le tracé et les zones de couverture apparaissent sur la minicarte et sur la grande carte. Les positions observées sont en cyan, la prochaine en vert et les suivantes en rouge. Le cercle rouge au sol indique le prochain emplacement conseillé. Les repères déjà posés restent visibles même sans itinéraire.
+
+La mise à jour conserve les profils et les priorités. Le calcul et les affichages ont été testés hors jeu. L’alignement en Expédition reste à confirmer.

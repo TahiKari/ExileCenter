@@ -264,7 +264,7 @@ namespace RunecraftHelper
             bool drawMap = (this.Settings.DrawMonolithValueOnMap || this.Settings.ShowGlowRunes) &&
                 !(this.Settings.HideMapValueWhenPanelOpen && combinationsPanelOpen) &&
                 !IsAnyLargePanelOpen;
-            if (drawMap) this.DrawMonolithMapLabels();
+            if (drawMap && this.monolithViews.Count > 0) this.DrawOnActiveMap(this.DrawMonolithLabels);
             if (this.Settings.ShowMonolithRewards) this.DrawMonolithRewardsWindow();
             if (this.Settings.ShowWindow)
             {
@@ -282,10 +282,8 @@ namespace RunecraftHelper
 
         // Match Radar's projection for the active map. The user's large-map calibration
         // is independent of the minimap's zoom and position.
-        private void DrawMonolithMapLabels()
+        private void DrawOnActiveMap(Action<Vector2, Vector2, float, float, float, bool> draw)
         {
-            if (this.monolithViews.Count == 0) return;
-
             var gameUi = Core.States.InGameStateObject.GameUi;
             bool mini = !gameUi.LargeMap.IsVisible;
             var map = mini ? gameUi.MiniMap : gameUi.LargeMap;
@@ -314,7 +312,7 @@ namespace RunecraftHelper
             if (mini) dl.PushClipRect(map.Position, map.Position + map.Size, true);
             try
             {
-                this.DrawMonolithLabels(center, trackingPos, trackingHeight, cos, sin, mini);
+                draw(center, trackingPos, trackingHeight, cos, sin, mini);
             }
             finally
             {
