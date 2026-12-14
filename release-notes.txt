@@ -1,7 +1,5 @@
-ExileCenter 1.25.6
+ExileCenter 1.25.7
 
-Correction du plantage au démarrage d’Atlas sur les nouvelles installations. Le profil fourni enregistre les sept groupes de cartes au format attendu par le plugin.
+Expédition — Le panneau Monolith Rewards reconnaît de nouveau les runes des stèles et affiche les récompenses déjà choisies, même sans estimation de prix. Le filtre de valeur reste appliqué au détail du tableau.
 
-Si une version précédente a déjà créé le fichier mapgroups.json au format « value », Atlas récupère les groupes et les enregistre au format liste lors de la prochaine sauvegarde. Les groupes personnalisés sont conservés.
-
-Si le démarrage propose la mise à jour, acceptez-la pour conserver vos réglages. Pour une première installation, extrayez le ZIP complet de la 1.25.6 dans un dossier vide puis lancez ExileCenter.exe.
+La minicarte affiche la rune, la récompense et sa valeur lorsqu’elle est connue. Un « ? » devant la récompense signale une possibilité avant le choix. L’option « Dessiner la valeur sur la superposition de carte » contrôle cet affichage.

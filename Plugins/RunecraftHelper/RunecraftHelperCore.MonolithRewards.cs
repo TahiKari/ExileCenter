@@ -23,14 +23,12 @@ namespace RunecraftHelper
     //          → for each node ptr N: station = *(N) − 0xA0, verified by *(station+0x10) == device addr
     //            (the sub-offset was 0x98 before the 2026-06-25 patch — see StationListenerSubOffset)
     // anchor (docs §6.8/6.10):
-    //   station+0x28 = rune row ptr; index = (rowPtr − runeTableBase)/0x68 (runeTableBase = *(*(station+0x30+0x28)))
-    //   (rune stride was 0x6c before the 2026-06-25 patch — see ExpeditionRuneStride)
+    //   station+0x28 = rune row ptr; the first field points to the language-independent rune Id.
     //   station+0x3c = anchor hole index (0-based)
     public sealed partial class RunecraftHelperCore
     {
         private const int StationOwnerOffset = 0x10;      // → device entity
         private const int StationAnchorRefOffset = 0x28;  // → Expedition2Runes row ptr
-        private const int StationAnchorHolderOffset = 0x30;
         private const int StationHoleCountOffset = 0x38;   // → N (recipe hole count)
         private const int StationAnchorPosOffset = 0x3c;   // → anchor hole index (0..5)
         // → selected/locked recipe ROW pointer (in-memory Expedition2Recipes row). On a sealed
@@ -65,12 +63,6 @@ namespace RunecraftHelper
         // anchor +0x28, holder +0x30, sockets +0x38, anchor-pos +0x3c — kept their offsets). Re-verified
         // live: sub − station == 0xA0, station+0x00 = in-module RuneStation vtable, station+0x10 = device.
         private const int StationListenerSubOffset = 0xA0;
-        // Expedition2Runes row stride. Was 0x6c (108) until the 2026-06-25 patch shrank the .dat row to
-        // 104 bytes (dump logs "Expedition2Runes ROWLEN 104!=schema 108"); the in-memory rune table
-        // mirrors the .dat layout, so the live stride is now 0x68. Re-verified live: (rowPtr−tableBase)
-        // = 0x9C0 = 24 × 0x68 exactly (0x6c would be misaligned).
-        private const int ExpeditionRuneStride = 0x68;
-        private const int RuneCount = 34;                  // Expedition2Runes rows 0..33
 
         // All 34 rune names, index-aligned with Expedition2Runes rows (fallback for runeNames, and the
         // source list for the glow-rune settings table). See obsidian poe2/expedition-runes.
@@ -288,40 +280,50 @@ namespace RunecraftHelper
         // Camera rotation of the in-game map, mirrored from Radar.Helper.CameraAngle.
         private const double MapCameraAngle = 38.7 * Math.PI / 180.0;
 
-        // Draw each monolith's best reward value (ex) on the in-game LARGE-map overlay, at the monolith's
-        // projected map position — the same spot Radar paints the socket count. Radar can't be modified and
-        // its Helper/settings aren't reachable, so the large-map projection (Radar.Helper.DeltaInWorldToMapDelta
-        // + UpdateLargeMapDetails) is replicated here. Calibration baselines match Radar's defaults; the
-        // MapValue* settings re-align if the user's Radar offsets/zoom differ. Foreground draw list with
-        // absolute screen coords (largeMap.Center is screen-space).
+        // Match Radar's projection for the active map. The user's large-map calibration
+        // is independent of the minimap's zoom and position.
         private void DrawMonolithMapLabels()
         {
             if (this.monolithViews.Count == 0) return;
 
             var gameUi = Core.States.InGameStateObject.GameUi;
-            var largeMap = gameUi.LargeMap;
-            if (largeMap == null || !largeMap.IsVisible || gameUi.WorldMapPanel.IsVisible) return;
+            bool mini = !gameUi.LargeMap.IsVisible;
+            var map = mini ? gameUi.MiniMap : gameUi.LargeMap;
+            if (!map.IsVisible || gameUi.WorldMapPanel.IsVisible) return;
 
             if (!this.GetTrackingPosAndHeight(out var trackingPos, out var trackingHeight)) return;
 
             // Diagonal length (UpdateLargeMapDetails): base-resolution diagonal scaled by the map's height.
             var baseRes = UiElementBaseFuncs.BaseResolution;
             double baseDiag = Math.Sqrt(((double)baseRes.X * baseRes.X) + ((double)baseRes.Y * baseRes.Y));
-            double diag = baseDiag * largeMap.Size.Y / baseRes.Y;
+            double diag = baseDiag * map.Size.Y / baseRes.Y;
             if (diag <= 0) return;
 
-            // Helper.Scale for the large map: LargeMapScaleBaseline 0.187812, Radar default multiplier 1.
-            float scale = this.Settings.MapValueScaleMultiplier * largeMap.Zoom * 0.187812f;
+            float scale = map.Zoom * (mini ? 0.748f : this.Settings.MapValueScaleMultiplier * 0.187812f);
             if (scale <= 0) return;
             float mapScale = 240f / scale;
             float cos = (float)(diag * Math.Cos(MapCameraAngle) / mapScale);
             float sin = (float)(diag * Math.Sin(MapCameraAngle) / mapScale);
 
-            // largeMapRealCenter: Center+Shift+DefaultShift + calibrated biases (0.6, 0.3) + user offsets.
-            var center = largeMap.Center + largeMap.Shift + largeMap.DefaultShift;
-            center.X += 0.6f + this.Settings.MapValueXOffset;
-            center.Y += 0.3f + this.Settings.MapValueYOffset;
+            var center = mini
+                ? map.Position + map.Size / 2f + new Vector2(-5f, 0f)
+                : gameUi.LargeMap.Center + new Vector2(0.6f + this.Settings.MapValueXOffset, 0.3f + this.Settings.MapValueYOffset);
+            center += map.Shift + map.DefaultShift;
 
+            var dl = ImGui.GetForegroundDrawList();
+            if (mini) dl.PushClipRect(map.Position, map.Position + map.Size, true);
+            try
+            {
+                this.DrawMonolithLabels(center, trackingPos, trackingHeight, cos, sin, mini);
+            }
+            finally
+            {
+                if (mini) dl.PopClipRect();
+            }
+        }
+
+        private void DrawMonolithLabels(Vector2 center, Vector2 trackingPos, float trackingHeight, float cos, float sin, bool mini)
+        {
             var dl = ImGui.GetForegroundDrawList();
             var font = ImGui.GetFont();
             float ambient = ImGui.GetFontSize();
@@ -350,9 +352,9 @@ namespace RunecraftHelper
                 if (!v.HasPos) continue;
                 if (v.Activated == 5) continue;   // standalone foreigner already running — its price is moot, hide the label
 
-                bool hasPrice = showPrice && v.Best > 0;
+                bool hasReward = showPrice && (v.Best > 0 || v.Candidates.Count > 0 || v.AnchorIdx >= 0 || v.IsUnique);
                 bool hasGlow = showGlow && v.GlowRuneLabels.Count > 0;
-                if (!hasPrice && !hasGlow) continue;
+                if (!hasReward && !hasGlow) continue;
 
                 // DeltaInWorldToMapDelta replicated (Radar.Helper).
                 var delta = v.GridPos - trackingPos;
@@ -363,17 +365,20 @@ namespace RunecraftHelper
                 var pad = new Vector2(3f, 1f);
                 float priceTopY = screen.Y + 6f;   // top of the price row
 
-                if (hasPrice)
+                if (hasReward)
                 {
                     // Same tint as the rewards-window header (shared helper); untinted → white on the map.
                     uint col = this.MonolithValueColor(v.Best, maxBest, out _);
-                    // "[5] 49 ex" -- sockets in brackets ahead of the price. Dropped when HoleCount is
-                    // unresolved (0): a bracketed zero would claim the monolith HAS no sockets.
-                    var text = this.Settings.ShowHoleCountOnMap && v.HoleCount > 0
-                        ? $"[{v.HoleCount}] {v.Best:F0} ex"
-                        : $"{v.Best:F0} ex";
+                    var text = this.MonolithMapText(v, mini);
                     var ts = ImGui.CalcTextSize(text) * k;
                     var at = new Vector2(screen.X - (ts.X * 0.5f), priceTopY);
+                    if (mini)
+                    {
+                        var min = dl.GetClipRectMin();
+                        var max = dl.GetClipRectMax();
+                        if (screen.X < min.X || screen.X > max.X || screen.Y < min.Y || screen.Y > max.Y) continue;
+                        at = Vector2.Max(min + pad, Vector2.Min(at, max - ts - pad));
+                    }
                     dl.AddRectFilled(at - pad, at + ts + pad, monoBg, 2f);
                     dl.AddText(font, fontPx, at + new Vector2(1f, 1f), ColorShadow, text);
                     dl.AddText(font, fontPx, at, col, text);
@@ -392,6 +397,19 @@ namespace RunecraftHelper
                     dl.AddText(font, fontPx, at, glowCol, names);
                 }
             }
+        }
+
+        private string MonolithMapText(MonoView v, bool mini)
+        {
+            string holes = this.Settings.ShowHoleCountOnMap && v.HoleCount > 0 ? $"[{v.HoleCount}] " : "";
+            if (!mini && v.Best > 0) return $"{holes}{v.Best:F0} ex";
+            string type = v.IsUnique ? "Unique" : v.AnchorIdx >= 0 ? v.AnchorName : "";
+            string price = v.Best > 0 ? $" {v.Best:F0} ex" : "";
+            string label = $"{holes}{type}{price}".Trim();
+            if (v.Candidates.Count == 0) return label;
+            // A question mark distinguishes a possible offer from a committed reward.
+            string reward = (v.SelectedRecipeId.Length == 0 ? "? " : "") + v.Candidates[0].Reward;
+            return label.Length == 0 ? reward : $"{label}\n{reward}";
         }
 
         private void DrawMonolithRewardsWindow()
@@ -456,9 +474,14 @@ namespace RunecraftHelper
                     // currently detects as open (station+0xB8). This is the gate for the in-panel gold
                     // price-box highlight, so it lets the user confirm detection at a glance.
                     string panelMark = v.PanelOpen ? "▶ " : string.Empty;
-                    if (v.IsRerolled && v.Candidates.Count > 0)
-                        // Sealed: recipe locked — show the one reward + its value, not "best of N".
-                        hdr = $"{panelMark}[locked] {v.Candidates[0].Reward}  ·  {v.Distance:F0}  ·  {best:F0} ex###m{v.EntityId}";
+                    if (v.SelectedRecipeId.Length > 0 && v.Candidates.Count > 0)
+                    {
+                        string type = v.AnchorIdx >= 0 ? $"{v.AnchorName} {v.AnchorPos + 1}/{v.HoleCount}  ·  "
+                            : v.IsUnique ? $"Unique  ·  {v.HoleCount} holes  ·  " : "";
+                        string locked = v.IsRerolled ? "[locked] " : "";
+                        string price = best > 0 ? $"  ·  {best:F0} ex" : "";
+                        hdr = $"{panelMark}{locked}{type}{v.Candidates[0].Reward}  ·  {v.Distance:F0}{price}###m{v.EntityId}";
+                    }
                     else if (v.IsUnique)
                         hdr = $"{panelMark}Unique Monolith  ·  {v.HoleCount} holes  ·  {v.Distance:F0}  ·  best {best:F0} ex###m{v.EntityId}";
                     else if (v.AnchorIdx >= 0)
@@ -474,9 +497,12 @@ namespace RunecraftHelper
                     if (!open)
                         continue;
 
-                    if (v.AnchorIdx < 0 && !v.IsUnique && !(v.IsRerolled && v.Candidates.Count > 0))
+                    if (v.AnchorIdx < 0 && !v.IsUnique && v.Candidates.Count == 0)
                     {
-                        ImGui.TextDisabled(ExileCenter.Localization.OverlayLocalization.T("ui.labels.anchor_not_resolved_station_unavailable", "  anchor not resolved (station unavailable)"));
+                        if (v.StationAddr != 0)
+                            ImGui.TextUnformatted(this.L("mono.unknown_anchor", "Unknown or unreadable rune"));
+                        else
+                            ImGui.TextDisabled(ExileCenter.Localization.OverlayLocalization.T("ui.labels.anchor_not_resolved_station_unavailable", "  anchor not resolved (station unavailable)"));
                         continue;
                     }
 
@@ -501,7 +527,7 @@ namespace RunecraftHelper
 
                             ImGui.TableNextRow();
                             ImGui.TableSetColumnIndex(0);
-                            ImGui.Text(c.Reward);
+                            ImGui.TextUnformatted(c.Reward);
                             if (ImGui.IsItemHovered()) ImGui.SetTooltip($"[{c.Size}] {c.Runes}");
                             ImGui.TableSetColumnIndex(1);
                             ImGui.Text(c.Count.ToString());
@@ -842,11 +868,11 @@ namespace RunecraftHelper
                         v.IsUnique = true;
                         this.BuildCandidatesUnique(v, areaLevel);
                     }
-                    else if (this.TryReadAnchor(station, out var aidx, out var apos, out var adiag))
+                    else if (this.TryReadAnchor(station, v.HoleCount, out var aidx, out var apos, out var adiag))
                     {
                         v.AnchorIdx = aidx;
                         v.AnchorPos = apos;
-                        v.AnchorName = this.runeNames.TryGetValue(aidx, out var nm) ? nm : $"#{aidx}";
+                        v.AnchorName = this.RuneNameByIndex(aidx)!;
                         this.BuildCandidates(v, areaLevel);
                     }
                     else
@@ -873,15 +899,7 @@ namespace RunecraftHelper
                     // stations) -- +0x60 alone identifies the recipe.
                     if (this.TryReadSelectedRecipeId(station, out var selId))
                     {
-                        v.SelectedRecipeId = selId;
-                        var sel = this.monolithRecipes.Find(
-                            r => string.Equals(r.id, selId, StringComparison.Ordinal));
-                        if (sel != null)
-                        {
-                            v.Candidates.Clear();
-                            this.AddCandidate(v, sel);
-                            if (v.AnchorIdx < 0) v.StationDiag = string.Empty; // locked recipe is enough
-                        }
+                        this.ApplySelectedRecipe(v, selId);
                     }
 
                     // Watched runes sitting on glowing sockets (map scouting label). Runs after anchor +
@@ -958,37 +976,48 @@ namespace RunecraftHelper
             return false;
         }
 
-        // anchor rune index = (station+0x28 row ptr − table base)/0x6c; hole pos = station+0x3c.
-        // `diag` records which step failed so debug reports distinguish "no rune socketed" from a
-        // genuinely different station layout (empty on success).
-        private bool TryReadAnchor(IntPtr station, out int idx, out int pos, out string diag)
+        // Row sizes change between patches (104 → 124 bytes). Match the Id to the recipe
+        // catalog instead of inferring the rune from pointer arithmetic.
+        private bool TryReadAnchor(IntPtr station, int holes, out int idx, out int pos, out string diag)
         {
             idx = -1;
             pos = -1;
             diag = string.Empty;
             if (station == IntPtr.Zero) { diag = "station null"; return false; }
 
-            this.TryReadI32(station + StationAnchorPosOffset, out pos);
+            if (!this.TryReadI32(station + StationAnchorPosOffset, out pos) || pos < 0 || pos >= holes)
+            { diag = "invalid anchor position"; return false; }
 
             var rowPtr = this.ReadPtr(station + StationAnchorRefOffset);
             if (rowPtr == IntPtr.Zero) { diag = "rune row ptr null at +0x28 (no rune socketed?)"; return false; }
 
-            // Rune-table base must be computed per station: the Expedition2Runes row array is
-            // re-instantiated per area, so its base differs every map. Caching it across areas
-            // makes rowPtr − base go negative on the next map (mirrors FUN_14179ed70 exactly).
-            var holder = this.ReadPtr(station + StationAnchorHolderOffset);
-            if (holder == IntPtr.Zero) { diag = "holder null at +0x30"; return false; }
-            var p1 = this.ReadPtr(holder + 0x28);
-            if (p1 == IntPtr.Zero) { diag = "rune table ptr null at holder+0x28"; return false; }
-            long tableBase = this.ReadPtr(p1).ToInt64();
-            if (tableBase == 0) { diag = "rune table base 0"; return false; }
-            long delta = rowPtr.ToInt64() - tableBase;
-            if (delta < 0 || delta % ExpeditionRuneStride != 0) { diag = $"rowPtr-base misaligned (delta=0x{delta:X})"; return false; }
-            long i = delta / ExpeditionRuneStride;
-            if (i < 0 || i >= RuneCount) { diag = $"rune index out of range (i={i}, pos={pos})"; return false; }
+            var id = this.ReadUtf16Z(this.ReadPtr(rowPtr), 64);
+            foreach (var rune in this.runeNames)
+            {
+                if (!string.Equals(rune.Value, id, StringComparison.Ordinal)) continue;
+                idx = rune.Key;
+                return true;
+            }
 
-            idx = (int)i;
-            return true;
+            idx = Array.IndexOf(AllRuneNames, id);
+            if (idx < 0) diag = "unknown or unreadable rune Id";
+            return idx >= 0;
+        }
+
+        private void ApplySelectedRecipe(MonoView v, string id)
+        {
+            v.SelectedRecipeId = id;
+            v.Candidates.Clear();
+            var selected = this.monolithRecipes.Find(r => r.id == id);
+            if (selected != null)
+                this.AddCandidate(v, selected);
+            else
+            {
+                // New recipes may precede the catalog. Decode the known unique item naming
+                // pattern (e.g. 4SlotUniqueSword1), otherwise keep the Id and leave it unpriced.
+                string reward = System.Text.RegularExpressions.Regex.Replace(id, @"^[0-9]+SlotUnique([A-Za-z]+)[0-9]+$", "Unique $1");
+                v.Candidates.Add(new MonoCand { Reward = reward, Count = 1 });
+            }
         }
 
         // Recipes a monolith (anchor rune at hole p, N holes, current area level) can roll.

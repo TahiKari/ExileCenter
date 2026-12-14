@@ -29,7 +29,8 @@
   "mono.hide_under": "Masquer les récompenses sous (ex)",
   "mono.highlight_threshold": "Seuil de surlignage (ex)",
   "mono.highlight_threshold_hint": "Teinte l'en-tête d'un monolithe selon sa meilleure récompense : vert au-dessus du\nseuil, jaune de 0,6× jusqu'au seuil, rien en dessous. 0 = désactivé (utiliser Couleur du prix).",
-  "mono.map_value_hint": "Dessine la meilleure valeur (ex) de chaque monolithe sur la superposition de la grande carte",
+  "mono.map_value_hint": "Affiche la valeur sur la carte et la récompense sur la minicarte. Le signe ? indique une possibilité.",
+  "mono.unknown_anchor": "Rune inconnue ou illisible",
   "mono.draw_on_map": "Dessiner la valeur sur la superposition de carte",
 
   "exp.planner_caption": "Planificateur de chaîne d'explosifs",
