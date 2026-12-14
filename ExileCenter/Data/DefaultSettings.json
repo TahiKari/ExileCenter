@@ -11085,7 +11085,7 @@
         }
       },
       "rare": {
-        "Enable": false,
+        "Enable": true,
         "ShowCullStrike": true,
         "ShowText": false,
         "BackgroundColor": {
@@ -11973,7 +11973,7 @@
       },
       "Special NPC": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -11993,7 +11993,7 @@
       },
       "Strongbox": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12073,7 +12073,7 @@
       },
       "Rune": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12093,7 +12093,7 @@
       },
       "Shrine": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12213,7 +12213,7 @@
       },
       "Pinnacle Boss Not Attackable": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12233,7 +12233,7 @@
       },
       "Yellow Bestiary Monster": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12253,7 +12253,7 @@
       },
       "Red Bestiary Monster": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12273,7 +12273,7 @@
       },
       "Stairs": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12315,7 +12315,7 @@
     "AzmeriSpiritIcons": {
       "Ox (Wild)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12335,7 +12335,7 @@
       },
       "Boar (Wild)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12355,7 +12355,7 @@
       },
       "Cat (Vivid)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12375,7 +12375,7 @@
       },
       "Owl (Primal)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12395,7 +12395,7 @@
       },
       "Serpent (Primal)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12415,7 +12415,7 @@
       },
       "Primate (Primal)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12435,7 +12435,7 @@
       },
       "Bear (Wild)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12455,7 +12455,7 @@
       },
       "Wolf (Vivid)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12475,7 +12475,7 @@
       },
       "Stag (Vivid)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12495,7 +12495,7 @@
       },
       "Rabbit (Sacred)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12515,7 +12515,7 @@
       },
       "Fox (Sacred)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12535,7 +12535,7 @@
       },
       "Abyss (Sacred)": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12557,7 +12557,7 @@
     "POIMonsters": {
       "-1": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12579,7 +12579,7 @@
     "BreachIcons": {
       "Breach Chest": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12621,7 +12621,7 @@
     "DeliriumIcons": {
       "Delirium Bomb": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12641,7 +12641,7 @@
       },
       "Delirium Spawner": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12703,7 +12703,7 @@
     "ExpeditionIcons": {
       "Generic Expedition Chests": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12747,7 +12747,7 @@
     "BossIcons": {
       "Boss Arena": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12769,7 +12769,7 @@
     "ExpeditionMarkerIcons": {
       "Splinter Chest": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12789,7 +12789,7 @@
       },
       "Armour Chest": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12809,7 +12809,7 @@
       },
       "Weapon Chest": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12829,7 +12829,7 @@
       },
       "Trinkets Chest": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12849,7 +12849,7 @@
       },
       "Currency Chest": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12869,7 +12869,7 @@
       },
       "Maps Chest": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12889,7 +12889,7 @@
       },
       "Cavern Entrance": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12909,7 +12909,7 @@
       },
       "Logbook": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12931,7 +12931,7 @@
     "ExpeditionModelIcons": {
       "Chest Marker": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12951,7 +12951,7 @@
       },
       "Chest Marker 2": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12971,7 +12971,7 @@
       },
       "Chest Marker 3": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -12991,7 +12991,7 @@
       },
       "Chest Signpost Marker": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13011,7 +13011,7 @@
       },
       "Elite Marker": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13051,7 +13051,7 @@
       },
       "Unknown Marker": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13073,7 +13073,7 @@
     "ExpeditionRemnantIcons": {
       "Chest Item Quantity Remnant": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13115,7 +13115,7 @@
       },
       "Runestones": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13201,7 +13201,7 @@
     "SekhemasIcons": {
       "Sacred Water": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13223,7 +13223,7 @@
     "StrongboxIcons": {
       "Research Strongbox": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13243,7 +13243,7 @@
       },
       "Armourer Strongbox": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,
@@ -13265,7 +13265,7 @@
     "OtherImportantObjects": {
       "-1": {
         "Show": true,
-        "ShowPath": false,
+        "ShowPath": true,
         "PathColor": {
           "X": 0.0,
           "Y": 1.0,

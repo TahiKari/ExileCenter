@@ -1,5 +1,7 @@
-ExileCenter 1.25.4
+ExileCenter 1.25.5
 
-AutoPot envoie désormais un appui puis un relâchement sur la touche du flacon lorsque le seuil configuré est atteint et que le jeu est au premier plan. Si vous maintenez déjà la touche, AutoPot attend qu’elle soit relâchée.
+Le profil des nouvelles installations affiche les trajets vers les objectifs de quête et de mécanique sur la minicarte et la grande carte. Le suivi est activé pour 46 types d’icônes supplémentaires, dont les arènes de boss, les escaliers et les marqueurs d’expédition.
 
-La mise à jour conserve les raccourcis, les seuils et les délais configurés. Le correctif utilise les entrées clavier de Windows, sans injection de code dans le jeu.
+Les monstres rares ont une barre de vie jaune au-dessus de la tête. Les uniques, dont les boss classés comme uniques, ont une barre orange. Les barres des monstres normaux et magiques sont désactivées par défaut.
+
+Les mises à jour conservent les profils existants. Pour ajuster ces options, ouvrez le menu F11, puis Radar ou Barres de vie → Monstres.
