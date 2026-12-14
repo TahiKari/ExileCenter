@@ -53,9 +53,7 @@ namespace LootValue
         private DateTime nextDiagUtc = DateTime.MinValue;
 
         // Loot-tag mode (anchors chips to the game's loot labels via a throttled UI-tree scan).
-        // PoE 0.5.5 moved inline text-element wstrings by -0x30: UiElementBase lost 0x18 and
-        // the derived text class lost another 0x18. Verified live by RunecraftHelper as well.
-        private const int UiElementTextOffset = 0x360;
+        private static readonly int[] UiElementTextOffsets = { 0x490, 0x360 };
         private readonly List<TagChip> cachedTagChips = new();
         private readonly Dictionary<IntPtr, Tracked> trackTag = new();
         private DateTime nextTagScanUtc = DateTime.MinValue;
@@ -66,7 +64,7 @@ namespace LootValue
         private MethodInfo? readStdWStringStructMethod;
         private MethodInfo? readStdWStringMethod;
         private MethodInfo? readIntPtrMethod;
-        private readonly HashSet<string> groundTagNames = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> groundTagNames = new(StringComparer.OrdinalIgnoreCase);
         private SlotScanReport leftSlotReport = new(IntPtr.Zero);
         private SlotScanReport rightSlotReport = new(IntPtr.Zero);
         private SlotScanReport ritualSlotReport = new(IntPtr.Zero);
@@ -476,9 +474,18 @@ namespace LootValue
         {
             try
             {
-                var ws = this.readStdWStringStructMethod!.Invoke(this.handleObj, new object[] { element + UiElementTextOffset });
-                if (ws == null) return string.Empty;
-                return this.readStdWStringMethod!.Invoke(this.handleObj, new object[] { ws }) as string ?? string.Empty;
+                foreach (var offset in UiElementTextOffsets)
+                {
+                    if (this.readStdWStringStructMethod!.Invoke(this.handleObj, new object[] { element + offset }) is not StdWString ws ||
+                        ws.Length <= 0 || ws.Length > 1024 || ws.Capacity < ws.Length || ws.Capacity > 2048 ||
+                        ws.PAD_14 != 0 || ws.PAD_1C != 0 ||
+                        (ws.Capacity > 8 && (ws.Buffer.ToInt64() < 0x10000 || ws.Buffer.ToInt64() > 0x7FFFFFFFFFFF))) continue;
+
+                    if (this.readStdWStringMethod!.Invoke(this.handleObj, new object[] { ws }) is string text &&
+                        text.Length == ws.Length && !text.Contains('\uFFFD') && !string.IsNullOrWhiteSpace(text)) return text;
+                }
+
+                return string.Empty;
             }
             catch
             {
@@ -544,7 +551,7 @@ namespace LootValue
 
             var count = 1;
             var name = text;
-            var m = Regex.Match(text, @"^(\d+)\s*x\s+(.+)$", RegexOptions.IgnoreCase);
+            var m = Regex.Match(text, @"^(\d+)\s*[x×]\s*(.+)$", RegexOptions.IgnoreCase);
             if (m.Success)
             {
                 int.TryParse(m.Groups[1].Value, out count);
@@ -553,20 +560,8 @@ namespace LootValue
 
             name = name.Trim();
             if (name.Length < 3) return false;
-            if (!this.groundTagNames.Contains(name)) return false;
-
-            var price = PoeNinjaPriceFetcher.GetPrice(name);
-            if (price == null) return false;
-
-            var priced = new PoeNinjaPrice { PriceChaos = price.PriceChaos * Math.Max(1, count) };
-            var (exVal, _) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, 1);
-            if (exVal < this.Settings.MinValueEx) return false;
-
-            var (disp, cur) = PoeNinjaPriceFetcher.GetDisplayPrice(priced, this.Settings.DisplayCurrency);
-            chipText = FormatValue(disp, cur);
-            highlight = exVal >= this.Settings.HighlightMinEx;
-            color = ImGui.ColorConvertFloat4ToU32(highlight ? this.Settings.HighlightColor : this.Settings.TextColor);
-            return true;
+            return this.groundTagNames.TryGetValue(name, out var priceName) &&
+                   this.TryPriceNamedStack(priceName, Math.Max(1, count), out chipText, out color, out highlight);
         }
 
         private void DrawTagChips()
@@ -634,7 +629,13 @@ namespace LootValue
 
                 if (item.TryGetComponent<Base>(out var baseComp) && !string.IsNullOrWhiteSpace(baseComp.BaseItemName))
                 {
-                    this.groundTagNames.Add(baseComp.BaseItemName.Trim());
+                    // The client may show a translated name while the price source uses English.
+                    var name = baseComp.BaseItemName.Trim();
+                    var id = GetPriceLookupKey(item);
+                    var priceName = PoeNinjaPriceFetcher.TryResolveDisplayName(id, out var mapped) ? mapped : name;
+                    if (this.groundTagNames.TryGetValue(name, out var previous) && previous != priceName)
+                        priceName = name;
+                    this.groundTagNames[name] = priceName;
                 }
 
                 if (!item.TryGetComponent<Mods>(out var mods) || mods.Rarity != Rarity.Unique ||
@@ -645,7 +646,7 @@ namespace LootValue
                     if (PoeNinjaPriceFetcher.TryResolveDisplayName(key, out var uniqueName) &&
                         !PoeNinjaPriceFetcher.IsGenericLookupName(uniqueName))
                     {
-                        this.groundTagNames.Add(uniqueName.Trim());
+                        this.groundTagNames[uniqueName.Trim()] = uniqueName.Trim();
                     }
                 }
             }
@@ -1362,6 +1363,20 @@ namespace LootValue
 
         /// <summary>Resolve an item's display value + label text. Uniques price by icon art (revealing
         /// unidentified ones); everything else by base-type name.</summary>
+        private static string GetPriceLookupKey(Item item)
+        {
+            var path = item.Path ?? string.Empty;
+            // Some currency quotes are indexed by icon (e.g. CurrencyRerollSocketNumbers01).
+            if (path.StartsWith("Metadata/Items/Currency/", StringComparison.OrdinalIgnoreCase) &&
+                item.TryGetComponent<RenderItem>(out var renderItem))
+            {
+                var art = ExtractArtBasename(renderItem.ResourcePath);
+                if (PoeNinjaPriceFetcher.TryResolveDisplayName(art, out _)) return art;
+            }
+
+            return path[(path.LastIndexOf('/') + 1)..];
+        }
+
         private bool TryPriceItem(Item item, out double valueEx, out string label, bool includeUniqueName = true)
         {
             valueEx = 0;
@@ -1371,14 +1386,13 @@ namespace LootValue
             if (item.TryGetComponent<Mods>(out var mods)) rarity = mods.Rarity;
 
             var baseName = item.TryGetComponent<Base>(out var baseComp) ? baseComp.BaseItemName?.Trim() ?? string.Empty : string.Empty;
-            var artBasename = item.TryGetComponent<RenderItem>(out var renderItem) ? ExtractArtBasename(renderItem.ResourcePath) : string.Empty;
             var fullItemPath = item.Path ?? string.Empty;
-            var internalName = fullItemPath.Contains('/') ? fullItemPath[(fullItemPath.LastIndexOf('/') + 1)..] : fullItemPath;
+            var internalName = GetPriceLookupKey(item);
 
             var itemName = baseName;
-            if (rarity == Rarity.Unique && !string.IsNullOrEmpty(artBasename))
+            if (rarity == Rarity.Unique && item.TryGetComponent<RenderItem>(out var renderItem))
             {
-                foreach (var key in ArtKeyVariants(artBasename))
+                foreach (var key in ArtKeyVariants(ExtractArtBasename(renderItem.ResourcePath)))
                 {
                     if (PoeNinjaPriceFetcher.TryResolveDisplayName(key, out var uniqueName) &&
                         !PoeNinjaPriceFetcher.IsGenericLookupName(uniqueName))
@@ -1395,7 +1409,8 @@ namespace LootValue
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(itemName)) return false;
+            if (string.IsNullOrWhiteSpace(itemName) &&
+                (rarity == Rarity.Unique || !PoeNinjaPriceFetcher.TryResolveDisplayName(internalName, out itemName))) return false;
 
             var modLines = ItemModHelper.GetModLines(item);
             var price = PoeNinjaPriceFetcher.GetPrice(itemName, modLines, internalName, fullItemPath);

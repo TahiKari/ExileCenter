@@ -1,7 +1,7 @@
-ExileCenter 1.25.9
+ExileCenter 1.25.10
 
-StashUtility — Correction de la détection de la grille de l’inventaire et de la lecture des noms des dossiers et onglets du coffre. Le tri de l’inventaire et le transfert utilisent la grille de 12 × 5 cases vérifiée.
-
-Les anciennes destinations automatiques introuvables sont recalculées pour le transfert à partir des noms actuels. Les séries numérotées distinctes restent séparées. La vérification des destinations utilise les mêmes règles.
-
-Les choix manuels, les catégories désactivées, les cases protégées et les positions des barres sont conservés. Les contrôles en jeu ont été effectués en lecture seule, sans déplacer d’objet.
+- Valeur des objets retrouve le texte des étiquettes de butin et de l’échange de devises sur la nouvelle interface, avec prise en charge de l’ancien format.
+- Les étiquettes de butin localisées utilisent l’identifiant des objets présents au sol pour retrouver leur prix. Les quantités écrites avec x ou × sont prises en compte.
+- Les devises référencées par leur icône, dont les orbes de joaillier, sont également reconnues au sol et dans les panneaux.
+- Si le nom de base manque, les objets non uniques dont l’identifiant est reconnu peuvent à nouveau être évalués.
+- Vos réglages restent inchangés. Pour voir les prix dans le coffre ou l’inventaire, activez les cases correspondantes dans F11 → Valeur des objets → Réglages.
