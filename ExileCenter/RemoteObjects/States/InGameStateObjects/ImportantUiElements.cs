@@ -55,31 +55,29 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
         private static readonly int[] RightPanelCoopPath = { 23 };
         private static readonly int[] TempleConsoleChildPath = { 64, 0 };
         private const int AtlasMapCacheRefreshFrames = 20;
-        private const int AtlasNodeBiomeIdOffset = 0x2CE;
-        private const int AtlasNodeStatusByteOffset = 0x2CF;
-        // 0.5.5: the EndgameMaps row moved -0x10. The old +0x2A0 now points at the
-        // node's atlas-passive row, producing generated-looking ids or an empty name.
-        private const int AtlasNodeMapDataOffset = 0x290;
-        private const int AtlasNodeGridPositionOffset = 0x320;
+        private const int AtlasNodeBiomeIdOffset = 0x2F6;
+        private const int AtlasNodeStatusByteOffset = 0x2F7;
+        private const int AtlasNodeMapDataOffset = 0x2B0;
+        private const int AtlasNodeGridPositionOffset = 0x348;
 
         // Atlas layout notes and offsets in this block are adapted from yokkenUA's Atlas plugin
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
         // Ghidra analysis. Keep the behavioral notes with the offsets when updating them.
         // The panel owns a flat vector of {unknown, source grid, target grid} connection edges.
-        private const int AtlasNodeConnectionsVectorOffset = 0x590;
+        private const int AtlasNodeConnectionsVectorOffset = 0x5F0;
         private const int AtlasNodeContentNameOffset = 0x278;
 
-        // +0x350 is the separate vector<u32> content-token store. It contains alternating
+        // The separate vector<u32> content-token store contains alternating
         // {stat-row id, value} entries; expose them in the legacy packed form expected by
         // AtlasMapNode (value*64 in the high word, stat id in the low word).
-        private const int AtlasNodeContentVecOffset = 0x360;
+        private const int AtlasNodeContentVecOffset = 0x388;
 
-        // Unlike culled UI badge children, +0x368/+0x370 is a persistent sorted vector<u8> of
+        // Unlike culled UI badge children, this is a persistent sorted vector<u8> of
         // EndgameMapContent row indices. AtlasMapNodeWidget's constructor fills it from server
         // chunk cell-state, so it survives fog, off-screen culling, and sea nodes. The public id
-        // is row + 100. This vector does not contain the +0x350 token content.
-        private const int AtlasNodeBadgeVecBeginOffset = 0x378;
-        private const int AtlasNodeBadgeVecEndOffset = 0x380;
+        // is row + 100. This vector does not contain the token content.
+        private const int AtlasNodeBadgeVecBeginOffset = 0x3A0;
+        private const int AtlasNodeBadgeVecEndOffset = 0x3A8;
         private const int AtlasNodeBadgeRowToContentId = 100;
         private const int AtlasNodeBadgeContentIdOffset = 0x170;
         private const byte AtlasNodeAccessibleBit = 0x01;
@@ -699,7 +697,6 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
                 return null;
             }
 
-            // PoE2 0.5.5f: +0x320 matches the atlas-wide connection-edge coordinates.
             // Keep the core cache aligned with the Atlas plugin's fallback reader.
             if (!reader.TryReadMemory<StdTuple2D<int>>(nodeAddr + AtlasNodeGridPositionOffset, out var gridPosition) ||
                 !reader.TryReadMemory<byte>(nodeData + AtlasNodeBiomeIdOffset, out var biomeId) ||

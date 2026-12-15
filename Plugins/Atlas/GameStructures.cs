@@ -125,13 +125,11 @@ namespace Atlas
         /// </summary>
         public readonly string MapName => MapId ?? string.Empty;
 
-        // Per-node data block (B) field offsets, verified live for PoE2 0.5.x (FOUND.md).
-        // PoE2 0.5.5f restored the 0x10-byte gap before these fields. The old
-        // positions read zero for every grid and state, breaking graph routing.
-        private const int StatusByteOffset = 0x2CF;
-        private const int GridOffset = 0x320;         // node-relative (0.5.5f)
-        private const int BiomeIdOffset = 0x2CE;      // B-relative (0.5.5f)
-        private const int MapRowPtrOffset = 0x290;    // B-relative (0.5.5; was 0x2A0)
+        // Keep the fallback aligned with ImportantUiElements.ReadAtlasMapNode.
+        private const int StatusByteOffset = 0x2F7;
+        private const int GridOffset = 0x348;         // node-relative
+        private const int BiomeIdOffset = 0x2F6;      // B-relative
+        private const int MapRowPtrOffset = 0x2B0;    // B-relative
         private const byte AccessibleBit = 0x01;      // bit 0 = unlocked / accessible (also set on completed)
         private const byte CompletedBit = 0x02;       // bit 1 = completed at least once
 

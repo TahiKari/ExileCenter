@@ -41,9 +41,7 @@ namespace Atlas
         // is {int unknown; grid Source; grid Target}; Source/Target are grid coords matched against
         // each node's grid (0.5.5: node+0x310, was 0x320 -- see the core reader for the proof).
         // NOTE: this plugin takes GridPosition from GameHelper's AtlasMapNode, so the core fix covers it.
-        // 0.5.5: 0x5A8 -> 0x590 (the panel took a plain -0x18; see the core's ImportantUiElements for
-        // the evidence, including why 0x578 is the ritual candidate table and not this).
-        private const int AtlasConnectionsVectorOffset = 0x590;
+        private const int AtlasConnectionsVectorOffset = 0x5F0;
 
         // fp of the "you are here" marker child (shares the node-list container fp, not the
         // map-node fp 0x542EF3). Used to locate the player's current atlas node by screen position.
@@ -113,12 +111,12 @@ namespace Atlas
         private const int PanelCandTableEndOffset = 0x580;
         private const int CandTableEntryStride = 0x44;   // bytes; 17 int32
         private const int CandTableMaxCandidates = 5;
-        // Node widget +0x300 → per-map dat-row ptr; row +0x7C = special-map category id
+        // Node widget → per-map dat-row ptr; row +0x7C = special-map category id
         // (0 normal, 1 unique, 3 hideout, 5/7/8/13 citadels & league bosses, 6 tower — audited
         // live over the whole atlas, re-tools/ritual/reachcheck_audit.py). The game's reach
         // check (ritualLineReachCheck 140b775f0) refuses ANY nonzero category, so this — not a
         // maps.json type/tag guess — is the authoritative "line can't pass here" discriminator.
-        private const int NodeDatRowPtrOffset = 0x300;
+        private const int NodeDatRowPtrOffset = 0x310;
         private const int DatRowSpecialCategoryOffset = 0x7C;
 
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -1121,7 +1119,6 @@ namespace Atlas
         public override void DrawUI()
         {
             atlasZoom.Tick(Settings.ExtendedAtlasZoom, Settings.AtlasZoomOutFactor, Core.Process.Pid);
-            var inventoryPanel = InventoryPanel();
 
             var isExileCenterForeground = Process.GetCurrentProcess().MainWindowHandle == GetForegroundWindow();
             if (!Core.Process.Foreground && !isExileCenterForeground)
@@ -1141,9 +1138,8 @@ namespace Atlas
             if (!player.TryGetComponent<Render>(out var playerRender))
                 return;
 
-            var drawList = ImGui.GetBackgroundDrawList();
-
-            drawList.ChannelsSplit(4);
+            if (!(Core.GHSettings.EnableControllerMode || Settings.ControllerMode) && InventoryPanel())
+                return;
 
             var atlasPanelAddr = GetAtlasPanelAddress();
             var atlasUi = atlasPanelAddr == IntPtr.Zero ? default : Read<UiElement>(atlasPanelAddr);
@@ -1151,7 +1147,7 @@ namespace Atlas
                 return;
 
             // Node positions/connections come from the live UI tree + the panel's edge list
-            // (panel+0x5A8); the 0.4.x inline vectors at +0x510/+0x528 no longer apply.
+            // (AtlasConnectionsVectorOffset).
             var atlasCount = atlasUi.Length;
 
             if (atlasCount <= 0 || atlasCount > 10000)
@@ -1197,7 +1193,6 @@ namespace Atlas
             {
                 // cacheFrameCounter is left past the threshold (not incremented) so a re-enable
                 // triggers a fresh read on the very next frame instead of waiting an interval.
-                drawList.ChannelsMerge();
                 return;
             }
 
@@ -1245,12 +1240,10 @@ namespace Atlas
             var mousePos = ImGui.GetMousePos();
             string hoverContentName = null;
 
+            var drawList = ImGui.GetBackgroundDrawList();
+            drawList.ChannelsSplit(4);
             using (new FontScaleScope(uiScale))
             {
-                if (!(Core.GHSettings.EnableControllerMode || Settings.ControllerMode))
-                    if (inventoryPanel)
-                        return;
-
                 // ── Route planning (shortest hops over the revealed atlas edges) ──────────
                 // Built once per frame when a routed target is wanted: the edge graph from
                 // panel+0x5A8, screen centers for on-screen nodes, the impassable set (failed
@@ -1947,6 +1940,9 @@ namespace Atlas
                     // nodeCache so it never pollutes routeCenters and gets picked as the start.
                     continue;
                 }
+
+                if (!IsMapNode(f))
+                    continue;
 
                 var node = AtlasNode.Load(addr);
                 var internalId = NormalizeName(node.MapName);
@@ -5084,9 +5080,15 @@ namespace Atlas
 
         private IntPtr GetAtlasPanelAddress()
         {
-            var gameUi = Core.States.InGameStateObject.GameUi.Address;
+            var ui = Core.States.InGameStateObject.GameUi;
+            var gameUi = ui.Address;
             if (gameUi == IntPtr.Zero)
                 return IntPtr.Zero;
+
+            // The first atlas children can all be decorations. Prefer the verified core
+            // list instead of mistaking another window's single icon for the Atlas.
+            if (ui.Atlas.IsVisible && ui.AtlasMaps.Count > 0)
+                return ui.Atlas.Address;
 
             // Resolve via the active input layout first, then auto-fall back to the other so the panel
             // is found regardless. GH already auto-detects controller mode; the manual toggle force-ons
@@ -5151,22 +5153,23 @@ namespace Atlas
             return IntPtr.Zero;
         }
 
-        // True when the container holds at least one atlas map node (fp 0x542EF3) or mist node
-        // (fp 0x442EF3) among its first children — the leaf check that tells the real endgame
-        // atlas node list apart from same-fp-shaped containers on other world-map pages. The
-        // real list is ~470+ nodes, so scanning a small prefix is enough (and a loading-frame
-        // list with no nodes yet is correctly rejected until it fills).
+        private static bool IsMapNode(uint flags) =>
+            (flags & ~IsVisibleMask) == (AtlasMapNodeFp & ~IsVisibleMask) ||
+            (flags & ~IsVisibleMask) == (AtlasMistNodeFp & ~IsVisibleMask);
+
+        // A campaign page can have a single matching icon. In the actual Atlas a long
+        // series of decorative children can precede the first map, so start at the end.
         private static bool HasAtlasNodeChild(IntPtr containerAddr)
         {
             var container = Read<UiElement>(containerAddr);
-            int n = Math.Min(container.Length, 64);
-            for (int i = 0; i < n; i++)
+            if (!container.IsVisible || container.Length < 2)
+                return false;
+            for (int i = container.Length - 1; i >= 0; i--)
             {
                 var childAddr = container.GetChildAddress(i);
                 if (childAddr == IntPtr.Zero)
                     continue;
-                uint f = Read<uint>(IntPtr.Add(childAddr, NodeFlagsOffset)) & ~IsVisibleMask;
-                if (f == (AtlasMapNodeFp & ~IsVisibleMask) || f == (AtlasMistNodeFp & ~IsVisibleMask))
+                if (IsMapNode(Read<uint>(IntPtr.Add(childAddr, NodeFlagsOffset))))
                     return true;
             }
 
@@ -5364,8 +5367,8 @@ namespace Atlas
         // UiElement at element+0x350 (begin) / +0x358 (end). Stable per content type (two
         // PowerfulMapBoss nodes give the identical vector). NOTE: populated only for VISIBLE
         // (rendered) nodes — culled/hidden nodes carry no tokens. See docs/re-findings.md §2.10.
-        private const int ContentVecBeginOffset = 0x360;
-        private const int ContentVecEndOffset = 0x368;
+        private const int ContentVecBeginOffset = 0x388;
+        private const int ContentVecEndOffset = 0x390;
         private const int MaxContentTokens = 32;   // sanity cap (content lists are tiny)
         public static uint[] GetContentTokens(IntPtr nodeAddr)
         {
@@ -5496,8 +5499,8 @@ namespace Atlas
         // Powerful Map Boss. Note: token-vector content (+0x350: Breach/Ritual/Vaal Beacons/…) is NOT
         // here and is genuinely not sent for fog cells. See obsidian poe2/Atlas.md "Two content stores"
         // + Ghidra AtlasMapNodeWidget_ctor 140b143b0 / AtlasNode_badgeVec_insert 140b345a0.
-        private const int BadgeVecBeginOffset = 0x378;
-        private const int BadgeVecEndOffset = 0x380;
+        private const int BadgeVecBeginOffset = 0x3A0;
+        private const int BadgeVecEndOffset = 0x3A8;
         private const int BadgeRowToContentId = 100;   // EndgameMapContent row → mapcontent.json id
         public static uint[] GetRawBadgeContentIds(IntPtr nodeAddr)
         {
