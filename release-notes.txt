@@ -1,7 +1,5 @@
-ExileCenter 1.25.11
+ExileCenter 1.25.12
 
-- Valeur des objets retrouve le texte des étiquettes de butin et de l’échange de devises sur la nouvelle interface, avec prise en charge de l’ancien format.
-- Les étiquettes de butin localisées utilisent l’identifiant des objets présents au sol pour retrouver leur prix. Les quantités écrites avec x ou × sont prises en compte.
-- Les orbes de joaillier sont reconnus au sol et dans les panneaux. Les orbes de différents niveaux sont distingués même quand ils partagent une icône.
-- Si le nom de base manque, les objets non uniques dont l’identifiant est reconnu peuvent à nouveau être évalués.
-- Vos réglages restent inchangés. Pour voir les prix dans le coffre ou l’inventaire, activez les cases correspondantes dans F11 → Valeur des objets → Réglages.
+- Barres de vie filtre les monstres uniques morts ou masqués, y compris les phases cachées des boss de campagne.
+- Une entité unique à pleine vie, à la fois invulnérable et non ciblable, ne dessine plus de barre supplémentaire. Les ennemis actifs conservent chacun leur barre.
+- Les positions, dimensions, couleurs et réglages par rareté restent inchangés.

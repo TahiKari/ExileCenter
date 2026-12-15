@@ -301,6 +301,31 @@ namespace HealthBars
             File.WriteAllText(this.SettingPathname, settingsData);
         }
 
+        private static bool IsInactiveUnique(Entity entity, Life life)
+        {
+            // Campaign bosses can keep a hidden phase alive alongside the active one.
+            if (!life.IsAlive || (entity.TryGetComponent<Buffs>(out var buffs) &&
+                buffs.StatusEffects.ContainsKey("hidden_monster")))
+            {
+                return true;
+            }
+
+            if (!entity.TryGetComponent<Stats>(out var stats))
+            {
+                return false;
+            }
+
+            bool HasStat(GameStats stat) =>
+                stats.StatsChangedByBuffAndActions.GetValueOrDefault(stat) > 0 ||
+                stats.StatsChangedByItems.GetValueOrDefault(stat) > 0;
+
+            // Targetability alone is unreliable. Keep visible bosses during damage transitions.
+            return HasStat(GameStats.is_hidden_monster) ||
+                   (life.Health.Current > 0 && life.Health.Current == life.Health.Unreserved &&
+                    HasStat(GameStats.base_cannot_be_damaged) &&
+                    entity.TryGetComponent<Targetable>(out var target) && !target.IsTargetable);
+        }
+
         private void DrawHealthbar(Entity entity, Config healthbarConfig, int rarity, bool isSelf = false)
         {
             if (!healthbarConfig.Enable)
@@ -319,6 +344,13 @@ namespace HealthBars
             location.X += healthbarConfig.Shift.X;
             if (!entity.TryGetComponent<Life>(out var hComp))
             {
+                return;
+            }
+
+            if (rarity == (int)Rarity.Unique && entity.EntityType == EntityTypes.Monster &&
+                IsInactiveUnique(entity, hComp))
+            {
+                this.bPositions.Remove(entity.Id);
                 return;
             }
 
