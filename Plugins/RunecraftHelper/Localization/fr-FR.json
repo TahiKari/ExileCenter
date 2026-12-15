@@ -32,6 +32,9 @@
   "mono.map_value_hint": "Affiche la valeur sur la carte et la récompense sur la minicarte. Le signe ? indique une possibilité.",
   "mono.unknown_anchor": "Rune inconnue ou illisible",
   "mono.draw_on_map": "Dessiner la valeur sur la superposition de carte",
+  "mono.verisium_only": "Stèles de vérisium uniquement sur la carte et la minicarte",
+  "mono.verisium_hint": "Conserve les stèles proposant un tas de vérisium et leurs tracés Radar. Un point d’interrogation indique une récompense possible. Masque les autres repères et tracés d’Expédition sur les cartes.",
+  "mono.verisium_pile": "Tas de vérisium",
 
   "exp.planner_caption": "Planificateur de chaîne d'explosifs",
   "exp.show_planner": "Afficher le planificateur d'itinéraire",

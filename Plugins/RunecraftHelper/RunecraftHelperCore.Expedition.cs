@@ -797,8 +797,11 @@ namespace RunecraftHelper
             if (this.Settings.ShowExpeditionDebug) this.DrawExpeditionDebugWindow();
             if (this.Settings.ShowExpeditionGridValue && !covered) this.DrawExpeditionGridValues();
             if (this.Settings.ShowExpeditionPlanner) this.DrawExpeditionPlannerWindow();
-            if (this.Settings.ShowExpeditionGates && !covered) this.DrawExpeditionGatesLargeMap();
-            if ((this.Settings.ShowExpeditionHeatmap || this.Settings.ShowExpeditionHeatmapMarkers) && !covered) this.DrawExpeditionHeatmapLargeMap();
+            if (!this.Settings.OnlyVerisiumPilesOnMap && !covered)
+            {
+                if (this.Settings.ShowExpeditionGates) this.DrawExpeditionGatesLargeMap();
+                if (this.Settings.ShowExpeditionHeatmap || this.Settings.ShowExpeditionHeatmapMarkers) this.DrawExpeditionHeatmapLargeMap();
+            }
         }
 
         private void ScanExpedition()
@@ -3967,7 +3970,7 @@ namespace RunecraftHelper
             // Swap in a background plan if the planner Task finished since last frame (main-thread only).
             this.ApplyPendingRouteResult();
 
-            if (this.expRoute.Count > 0 || this.expPlaced.Count > 0)
+            if (!this.Settings.OnlyVerisiumPilesOnMap && (this.expRoute.Count > 0 || this.expPlaced.Count > 0))
                 this.DrawOnActiveMap(this.DrawExpeditionRoute);
             this.DrawExpeditionNextPointWorld();
 

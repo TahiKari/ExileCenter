@@ -64,6 +64,9 @@ namespace ExileCenter
         /// </summary>
         public static bool IsSettingsMenuOpen { get; internal set; }
 
+        /// <summary>RunecraftHelper's visible Expedition devices for Radar. Null disables filtering.</summary>
+        public static IReadOnlySet<uint>? ExpeditionMapMonolithIds { get; set; }
+
         /// <summary>
         ///     Gets the cache for all the GGPK data with value type string.
         /// </summary>

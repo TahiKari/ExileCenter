@@ -1036,6 +1036,20 @@ namespace Radar
             }
         }
 
+        private static bool HideExpeditionMarker(EntityTypes type, EntitySubtypes subtype, int group, uint id)
+        {
+            var visible = Core.ExpeditionMapMonolithIds;
+            if (visible == null) return false;
+            if (type == EntityTypes.Chest) return subtype == EntitySubtypes.ExpeditionChest;
+            if (type != EntityTypes.OtherImportantObjects) return false;
+            return group switch
+            {
+                RadarSettings.ExpeditionMarkerGroup or RadarSettings.ExpeditionRemnantGroup => true,
+                RadarSettings.RuneEncounterGroup => !visible.Contains(id),
+                _ => false,
+            };
+        }
+
         private void DrawMapIcons(Vector2 mapCenter, Vector2 trackingPos, float trackingHeight, float iconSizeMultiplier)
         {
             var fgDraw = ImGui.GetWindowDrawList();
@@ -1082,6 +1096,8 @@ namespace Radar
             foreach (var entity in currentAreaInstance.AwakeEntities)
             {
                 var entityValue = entity.Value;
+                if (HideExpeditionMarker(entityValue.EntityType, entityValue.EntitySubtype, entityValue.EntityCustomGroup, entityValue.Id))
+                    continue;
                 var isLoathsomeMire = entityValue.Path.StartsWith(LoathsomeMirePath, StringComparison.Ordinal);
                 var isDeliriumShardBoss = entityValue.Path.StartsWith(DeliriumShardBossPath, StringComparison.Ordinal);
                 var isAzmeriSpiritCandidate = entityValue.Path.StartsWith(
@@ -1546,6 +1562,8 @@ namespace Radar
             foreach (var entity in currentAreaInstance.AwakeEntities)
             {
                 var ev = entity.Value;
+                if (HideExpeditionMarker(ev.EntityType, ev.EntitySubtype, ev.EntityCustomGroup, ev.Id))
+                    continue;
                 var isLoathsomeMire = ev.Path.StartsWith(LoathsomeMirePath, StringComparison.Ordinal);
                 var isDeliriumShardBoss = ev.Path.StartsWith(DeliriumShardBossPath, StringComparison.Ordinal);
                 if (this.Settings.HideOutsideNetworkBubble && !ev.IsValid)

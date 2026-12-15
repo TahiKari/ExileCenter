@@ -235,6 +235,14 @@ namespace RunecraftHelper
             }
         }
 
+        private static bool OffersVerisiumPile(MonoView view)
+        {
+            // A committed recipe supersedes all previous offers on this device.
+            if (view.SelectedRecipeId.Length > 0)
+                return view.SelectedRecipeId.Contains("SlotPileofVerisium", StringComparison.OrdinalIgnoreCase);
+            return view.Offered.Exists(r => r.id.Contains("SlotPileofVerisium", StringComparison.OrdinalIgnoreCase));
+        }
+
         // ── window ───────────────────────────────────────────────────────────
         // Entry point: loads the catalog, rescans nearby monoliths on a timer, then draws whichever of
         // the two windows are enabled — the rewards list (ShowMonolithRewards) and/or the per-monolith
@@ -255,13 +263,22 @@ namespace RunecraftHelper
             if (now >= this.nextMonolithScanUtc)
             {
                 this.monolithViews = this.EnumerateMonoliths();
+                if (this.Settings.OnlyVerisiumPilesOnMap)
+                {
+                    var visible = new HashSet<uint>();
+                    foreach (var view in this.monolithViews)
+                        if (view.HasPos && view.Activated != 5 && OffersVerisiumPile(view))
+                            visible.Add(view.EntityNum);
+                    Core.ExpeditionMapMonolithIds = visible;
+                }
                 this.nextMonolithScanUtc = now.AddMilliseconds(750);
             }
 
             // Map value labels: optionally suppressed while the Runeshape Combinations panel is open so
             // they don't clutter the map on top of the panel's own per-recipe overlay, and always
             // suppressed while a large game panel covers the screen (see IsAnyLargePanelOpen).
-            bool drawMap = (this.Settings.DrawMonolithValueOnMap || this.Settings.ShowGlowRunes) &&
+            bool drawMap = (this.Settings.DrawMonolithValueOnMap || this.Settings.ShowGlowRunes ||
+                this.Settings.OnlyVerisiumPilesOnMap) &&
                 !(this.Settings.HideMapValueWhenPanelOpen && combinationsPanelOpen) &&
                 !IsAnyLargePanelOpen;
             if (drawMap && this.monolithViews.Count > 0) this.DrawOnActiveMap(this.DrawMonolithLabels);
@@ -350,8 +367,10 @@ namespace RunecraftHelper
                 if (!v.HasPos) continue;
                 if (v.Activated == 5) continue;   // standalone foreigner already running — its price is moot, hide the label
 
-                bool hasReward = showPrice && (v.Best > 0 || v.Candidates.Count > 0 || v.AnchorIdx >= 0 || v.IsUnique);
-                bool hasGlow = showGlow && v.GlowRuneLabels.Count > 0;
+                bool onlyVerisium = this.Settings.OnlyVerisiumPilesOnMap;
+                if (onlyVerisium && Core.ExpeditionMapMonolithIds?.Contains(v.EntityNum) != true) continue;
+                bool hasReward = onlyVerisium || (showPrice && (v.Best > 0 || v.Candidates.Count > 0 || v.AnchorIdx >= 0 || v.IsUnique));
+                bool hasGlow = !onlyVerisium && showGlow && v.GlowRuneLabels.Count > 0;
                 if (!hasReward && !hasGlow) continue;
 
                 // DeltaInWorldToMapDelta replicated (Radar.Helper).
@@ -366,7 +385,7 @@ namespace RunecraftHelper
                 if (hasReward)
                 {
                     // Same tint as the rewards-window header (shared helper); untinted → white on the map.
-                    uint col = this.MonolithValueColor(v.Best, maxBest, out _);
+                    uint col = onlyVerisium ? 0xFFFFFFFFu : this.MonolithValueColor(v.Best, maxBest, out _);
                     var text = this.MonolithMapText(v, mini);
                     var ts = ImGui.CalcTextSize(text) * k;
                     var at = new Vector2(screen.X - (ts.X * 0.5f), priceTopY);
@@ -399,6 +418,9 @@ namespace RunecraftHelper
 
         private string MonolithMapText(MonoView v, bool mini)
         {
+            if (this.Settings.OnlyVerisiumPilesOnMap)
+                return (v.SelectedRecipeId.Length == 0 ? "? " : "") + this.L("mono.verisium_pile", "Verisium Pile");
+
             string holes = this.Settings.ShowHoleCountOnMap && v.HoleCount > 0 ? $"[{v.HoleCount}] " : "";
             if (!mini && v.Best > 0) return $"{holes}{v.Best:F0} ex";
             string type = v.IsUnique ? "Unique" : v.AnchorIdx >= 0 ? v.AnchorName : "";

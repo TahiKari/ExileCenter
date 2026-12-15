@@ -238,7 +238,11 @@ namespace RunecraftHelper
                 this.priceCache.StartRefresh(this.Settings.League, this.PriceCachePathname);
         }
 
-        public override void OnDisable() => this.ResetHandle();
+        public override void OnDisable()
+        {
+            Core.ExpeditionMapMonolithIds = null;
+            this.ResetHandle();
+        }
 
         public override void SaveSettings()
         {
@@ -261,6 +265,13 @@ namespace RunecraftHelper
                     
                         ImGui.TextDisabled(this.L("mono.map_value_hint", "Paints each monolith's best value (ex) on the large-map overlay"));
                         ImGui.Checkbox(this.L("mono.draw_on_map", "Draw value on map overlay"), ref this.Settings.DrawMonolithValueOnMap);
+                        if (ImGui.Checkbox(this.L("mono.verisium_only", "Only Verisium Pile monoliths on map and minimap"), ref this.Settings.OnlyVerisiumPilesOnMap))
+                        {
+                            Core.ExpeditionMapMonolithIds = null;
+                            this.nextMonolithScanUtc = DateTime.MinValue;
+                        }
+                        if (ImGui.IsItemHovered())
+                            ImGui.SetTooltip(this.L("mono.verisium_hint", "Keep monoliths offering a Verisium Pile and their Radar paths. A question mark indicates a possible reward. Hide other Expedition markers and routes on the maps."));
                         if (this.Settings.DrawMonolithValueOnMap)
                         {
                             ImGui.Indent();
@@ -614,7 +625,8 @@ namespace RunecraftHelper
             // locked-recipe highlight also needs the scan (to know each nearby station's locked recipe).
             bool wantLockHighlight = panelOpen && this.Settings.HighlightLockedRecipeInPanel;
             if (this.Settings.ShowMonolithRewards || this.Settings.ShowWindow ||
-                this.Settings.DrawMonolithValueOnMap || this.Settings.ShowGlowRunes || wantLockHighlight)
+                this.Settings.DrawMonolithValueOnMap || this.Settings.OnlyVerisiumPilesOnMap ||
+                this.Settings.ShowGlowRunes || wantLockHighlight)
                 this.DrawMonolithRewards(panelOpen);
 
             // Which monolith's panel is open? Distance is NOT a discriminator — several monoliths can sit

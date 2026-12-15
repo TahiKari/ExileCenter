@@ -173,6 +173,9 @@ namespace RunecraftHelper
         // map position (the same place Radar shows the socket count). Tinted by MonolithHighlightThreshold.
         public bool DrawMonolithValueOnMap = false;
 
+        // Map display only. Do not remove candidates from the planner or rewards panel.
+        public bool OnlyVerisiumPilesOnMap = false;
+
         // Prefix the on-map label with the monolith's socket count in brackets: "[5] 49 ex" = 5 sockets,
         // best reward 49 ex (community request). Socket count is the first thing that decides whether a
         // monolith is worth walking to, so it belongs on the same line as the price rather than in the
