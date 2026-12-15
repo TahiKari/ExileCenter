@@ -6,6 +6,7 @@ namespace RunecraftHelper
     using System.Numerics;
     using System.Runtime.InteropServices;
     using System.Text;
+    using System.Threading.Tasks;
     using ClickableTransparentOverlay.Win32;
     using ExileCenter;
     using ExileCenter.Localization;
@@ -42,7 +43,7 @@ namespace RunecraftHelper
         //
         // The recipes-container has ~320 child rows; only a handful are visible at a time (rest
         // are scrolled off / templated). Each visible row's kid[0] holds an inline std::wstring
-        // "<count>x <name>" at +0x390.
+        // "<count>x <name>".
         private static readonly uint[] PanelFlagFingerprints =
         {
             0x00462EF1, // window-container (its IsVisible bit toggles with the panel)
@@ -98,11 +99,8 @@ namespace RunecraftHelper
         // content rows' positions (see TryGetUnscaledPosition).
         private Vector2 viewportScrollOffset;
 
-        // 0.5.5: -0x30 (was 0x390), NOT the -0x18 that UiElementBase moved by. These wstrings live on the
-        // derived TEXT element, which lost another 0x18 of its own, so the base's delta alone lands short.
-        // Measured, not shifted: the wstring header at kid[0]+0x360 reads "1x Aldur's Legacy" live, and the
-        // MSVC layout confirms it (buffer/ptr at +0x00, size at +0x10 = 17, capacity at +0x18 = 23).
-        private const int NameWStringOffset = 0x360;
+        private const int RecipeLabelOffset = 0x490;
+        private const int NameWStringOffset = 0x360; // Legacy label, also used by Expedition.
         private const int UiElementChildrenOffset = 0x10;
 
         // Local co-op panel hunt (see ResolvePanel): how deep under LeftPanel/RightPanel to look,
@@ -145,20 +143,8 @@ namespace RunecraftHelper
         private const int ArtSubPathOffset = 0x08;         //   art path = poe.ninja image-id
 
         // Combinations-panel row UiElement -> its Expedition2Recipes_Row (live-verified back-ptr).
-        // 0.5.5 HF9: 0x540 -> 0x528. The row is a UiElement, so it rode the -0x18 UiElementBase
-        // shift; this one was simply missed when the base was fixed, because the old slot does not
-        // read as null -- it holds an all-0xFF sentinel, so the pointer looked live and every field
-        // behind it came back empty instead.
-        //
-        // Consequence while it was stale: Id / MetaId / DdsArt were blank for every panel row and
-        // pricing silently fell back to matching the LOCALIZED name -- invisible on an English
-        // client, broken on any other (same failure mode as the RU empty-dict bug).
-        //
-        // Verified by direct read, not inference: two visible rows held 0x319300DDB1F and
-        // 0x319300DD5A0 here, differing by 0x57F = exactly 7 x 0xC9 (the HF9 recipe stride), and
-        // the second decodes as a real row -- count 7, size 7, band 1..100, Id "7SlotCelestialAlloy1",
-        // matching the panel label "Celestial Alloy".
-        private const int RecipeRowBackPtrOffset = 0x528;
+        private const int RecipeRowBackPtrOffset = 0x530;
+        private const int LegacyRecipeRowBackPtrOffset = 0x528;
         // Expedition2Recipes_Row → reward BaseItemType* (null = "random currency" / no fixed item).
         private const int RecipeRewardItemOffset = 0x2c;
         // Expedition2Recipes_Row → level band (i32 MinLevelReq / i32 MaxLevelReq).
@@ -817,8 +803,14 @@ namespace RunecraftHelper
             return IntPtr.Zero;
         }
 
+        private string ReadRecipeLabel(IntPtr label)
+        {
+            var text = this.ReadStdWString(label + RecipeLabelOffset);
+            return string.IsNullOrWhiteSpace(text) ? this.ReadStdWString(label + NameWStringOffset) : text;
+        }
+
         // Terminal validation for the fp-walk: the real recipes container holds row elements
-        // whose kid[0] carries the "<count>x <name>" label as an inline std::wstring at +0x390.
+        // whose kid[0] carries the "<count>x <name>" label as an inline std::wstring.
         // Requiring at least one child to yield a non-empty label distinguishes it from
         // unrelated siblings that share the same 0x00502EF1 fingerprint but contain no rows.
         private bool IsRecipesContainer(IntPtr addr)
@@ -833,7 +825,7 @@ namespace RunecraftHelper
                 if (row == IntPtr.Zero) continue;
                 var label = this.GetChild(row, 0);
                 if (label == IntPtr.Zero) continue;
-                if (!string.IsNullOrEmpty(this.ReadStdWString(label + NameWStringOffset)))
+                if (!string.IsNullOrEmpty(this.ReadRecipeLabel(label)))
                     return true;
             }
             return false;
@@ -868,21 +860,25 @@ namespace RunecraftHelper
                 var label = this.GetChild(row, 0);
                 if (label == IntPtr.Zero) continue;
 
-                var raw = this.ReadStdWString(label + NameWStringOffset);
+                var raw = this.ReadRecipeLabel(label);
                 if (string.IsNullOrEmpty(raw)) continue;
 
                 // Count ("Nx ") is digits — locale-independent — so keep parsing it from the label.
                 ParseNameAndCount(raw, out var count, out var name);
 
-                // Reward identity from the recipe row, not the localized text. row UiElement +0x540 →
+                // Reward identity from the recipe row, not the localized text. row UiElement + RecipeRowBackPtrOffset →
                 // Expedition2Recipes_Row; +0x2c → reward BaseItemType (Id/meta +0x00, Name +0x20, art +0x78→+0x08).
                 string metaId = string.Empty, ddsArt = string.Empty, recipeId = string.Empty;
                 var recipe = this.ReadPtr(row + RecipeRowBackPtrOffset);
-                if (recipe != IntPtr.Zero)
+                recipeId = this.ReadUtf16Z(this.ReadPtr(recipe), 64);
+                if (string.IsNullOrEmpty(recipeId))
                 {
-                    // Recipe row +0x00 → language-independent Id ("4Slot…"); used to look up the offline
-                    // catalog for the glow-rune panel label (see GlowRuneLabelForRecipe).
+                    recipe = this.ReadPtr(row + LegacyRecipeRowBackPtrOffset);
                     recipeId = this.ReadUtf16Z(this.ReadPtr(recipe), 64);
+                }
+
+                if (!string.IsNullOrEmpty(recipeId))
+                {
                     var bit = this.ReadPtr(recipe + RecipeRewardItemOffset);
                     if (bit != IntPtr.Zero)
                     {
@@ -1646,8 +1642,50 @@ namespace RunecraftHelper
 
             if (this.priceCache.TryGetExaltedPrice(r.Name, out unit) && unit > 0)
                 return true;
+            return this.TryLootValuePrice(r.MetaId, out unit);
+        }
+
+        // A thinly traded reward can be absent from the exchange overview. Only use
+        // LootValue's local snapshot for an exact catalog match in the same league.
+        private sealed class LootSnapshot
+        {
+            public int CacheVersion { get; set; }
+            public string League { get; set; } = string.Empty;
+            public DateTime LastFetchUtc { get; set; }
+            public double ChaosPerExalted { get; set; }
+            public Dictionary<string, double>? FlatPricesChaos { get; set; }
+        }
+
+        private volatile LootSnapshot? lootSnapshot;
+        private DateTime nextLootReadUtc;
+
+        private bool TryLootValuePrice(string metaId, out double unit)
+        {
             unit = 0;
-            return false;
+            if (string.IsNullOrEmpty(metaId) || !this.metaIdToEnglish.TryGetValue(metaId, out var name)) return false;
+
+            var now = DateTime.UtcNow;
+            if (now >= this.nextLootReadUtc)
+            {
+                this.nextLootReadUtc = now.AddMinutes(1);
+                var file = Path.Join(this.DllDirectory, "..", "LootValue", "price_cache.json");
+                _ = Task.Run(() =>
+                {
+                    try { this.lootSnapshot = JsonConvert.DeserializeObject<LootSnapshot>(File.ReadAllText(file)); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                    {
+                        this.lootSnapshot = null;
+                    }
+                });
+            }
+
+            if (this.lootSnapshot is not { CacheVersion: 2, ChaosPerExalted: > 0, FlatPricesChaos: not null } snapshot ||
+                !string.Equals(snapshot.League, this.Settings.League, StringComparison.OrdinalIgnoreCase) ||
+                snapshot.LastFetchUtc > now || snapshot.LastFetchUtc < now.AddMinutes(-this.Settings.CacheTtlMinutes) ||
+                !snapshot.FlatPricesChaos.TryGetValue(PriceCache.Normalize(name), out var chaos)) return false;
+
+            unit = chaos / snapshot.ChaosPerExalted;
+            return double.IsFinite(unit) && unit > 0;
         }
 
         // Price by the reward's ENGLISH catalog name resolved from its metaId (BaseItemType.Id last
@@ -1702,6 +1740,7 @@ namespace RunecraftHelper
 
             if (this.priceCache.TryGetExaltedPrice(r.Name, out var un) && un > 0)
                 return (un, $"name [{r.Name}]");
+            if (this.TryLootValuePrice(r.MetaId, out var fallback)) return (fallback, "LootValue");
             return (0, "none");
         }
 

@@ -1,5 +1,5 @@
-ExileCenter 1.25.12
+ExileCenter 1.25.13
 
-- Barres de vie filtre les monstres uniques morts ou masqués, y compris les phases cachées des boss de campagne.
-- Une entité unique à pleine vie, à la fois invulnérable et non ciblable, ne dessine plus de barre supplémentaire. Les ennemis actifs conservent chacun leur barre.
-- Les positions, dimensions, couleurs et réglages par rareté restent inchangés.
+- Retour des prix dans le panneau « Combinaisons de formes runiques ». RunecraftHelper retrouve le texte et la recette de chaque récompense, y compris sur un client en français.
+- Le prix affiché correspond à la quantité totale de la ligne quand une cotation est disponible. Les réglages de position et de couleur sont conservés.
+- En cas de cotation manquante, le panneau consulte les prix locaux récents de Valeur des objets pour la même ligue, sans requête réseau supplémentaire.
