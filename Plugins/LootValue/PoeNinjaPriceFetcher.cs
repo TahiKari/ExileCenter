@@ -140,7 +140,7 @@ namespace LootValue
         private static DateTime lastFetchTime = DateTime.MinValue;
         private static int configuredSource = SourcePoe2Scout;
         private static int activeSource = SourcePoe2Scout;
-        private static string configuredLeague = "Forbidden Rites";
+        private static string configuredLeague = LootValueCore.CurrentDefaultLeague;
         private static int configuredRefreshMinutes = 5;
         private static double chaosPerDivine = 12.0;
         private static double chaosPerExalted = 0.1;
@@ -232,7 +232,7 @@ namespace LootValue
         public static void Configure(int priceSource, string league, int refreshIntervalMinutes)
         {
             var normalizedSource = priceSource == SourcePoeNinja ? SourcePoeNinja : SourcePoe2Scout;
-            var normalizedLeague = string.IsNullOrWhiteSpace(league) ? "Forbidden Rites" : league.Trim();
+            var normalizedLeague = string.IsNullOrWhiteSpace(league) ? LootValueCore.CurrentDefaultLeague : league.Trim();
             if (normalizedSource != configuredSource ||
                 !string.Equals(normalizedLeague, configuredLeague, StringComparison.OrdinalIgnoreCase))
             {

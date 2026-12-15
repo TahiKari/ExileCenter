@@ -13,10 +13,10 @@
     <Product>ExileCenter</Product>
     <AssemblyTitle>ExileCenter</AssemblyTitle>
     <Description>Compagnon modulaire pour Path of Exile 2 : butin, dégâts, cartes et outils de jeu.</Description>
-    <Version>1.25.13</Version>
-    <ExileCenterReleaseTag Condition="'$(ExileCenterReleaseTag)' == ''">v1.25.13</ExileCenterReleaseTag>
-    <AssemblyVersion>1.25.13.0</AssemblyVersion>
-    <FileVersion>1.25.13.0</FileVersion>
+    <Version>1.25.14</Version>
+    <ExileCenterReleaseTag Condition="'$(ExileCenterReleaseTag)' == ''">v1.25.14</ExileCenterReleaseTag>
+    <AssemblyVersion>1.25.14.0</AssemblyVersion>
+    <FileVersion>1.25.14.0</FileVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

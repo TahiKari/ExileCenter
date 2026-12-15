@@ -1049,7 +1049,6 @@ namespace RunecraftHelper
                 }
                 else if (NinjaLeagues.IsLoaded &&
                          (!wasLoaded || listAt != this.lastSeenLeagueListUtc) &&
-                         !this.Settings.LeaguePinned &&
                          !this.Settings.UseCustomLeague &&
                          !NinjaLeagues.Contains(this.Settings.League))
                 {
@@ -1075,7 +1074,10 @@ namespace RunecraftHelper
         // `Indexed` is used ONLY here (default picking); it does not mean "has economy data".
         private void MaybeAdoptIndexedLeague()
         {
-            if (this.Settings.LeaguePinned || this.Settings.UseCustomLeague)
+            // Older versions also pinned the automatic default. Only unpin the retired
+            // default, and only after the economy list confirms it has disappeared.
+            if (this.Settings.UseCustomLeague ||
+                (this.Settings.LeaguePinned && !string.Equals(this.Settings.League, "Forbidden Rites", StringComparison.OrdinalIgnoreCase)))
             {
                 return;
             }

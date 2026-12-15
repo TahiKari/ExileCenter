@@ -1,5 +1,6 @@
-ExileCenter 1.25.13
+ExileCenter 1.25.14
 
 - Retour des prix dans le panneau « Combinaisons de formes runiques ». RunecraftHelper retrouve le texte et la recette de chaque récompense, y compris sur un client en français.
 - Le prix affiché correspond à la quantité totale de la ligne quand une cotation est disponible. Les réglages de position et de couleur sont conservés.
 - En cas de cotation manquante, le panneau consulte les prix locaux récents de Valeur des objets pour la même ligue, sans requête réseau supplémentaire.
+- RunecraftHelper et Suivi du butin quittent l’ancien réglage Forbidden Rites lorsque cette ligue disparaît du catalogue. Valeur des objets adopte Conquerors of Wraeclast comme ligue par défaut. Les autres sélections et ligues personnalisées restent inchangées.

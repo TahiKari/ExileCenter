@@ -36,9 +36,8 @@ namespace LootValue
         public override int ConflictPriority => 100;
 
         private const string ItemPathPrefix = "Metadata/Items";
-        private const string PreviousDefaultLeague = "Runes of Aldur";
-        private const string CurrentDefaultLeague = "Forbidden Rites";
-        private const int CurrentLeagueMigrationVersion = 1;
+        internal const string CurrentDefaultLeague = "Conquerors of Wraeclast";
+        private const int CurrentLeagueMigrationVersion = 2;
         // PoE 0.5.5 shifted the UiElement tail (including the slot item pointer) by -0x18.
         private const int UiElementItemAddressOffset = 0x4E0;
         private static readonly int[] CurrencyExchangeRootPath = { 114, 20, 6 };
@@ -114,12 +113,14 @@ namespace LootValue
 
         private bool TryMigrateLeagueDefault()
         {
-            if (this.Settings.LeagueMigrationVersion.HasValue)
+            if (this.Settings.LeagueMigrationVersion >= CurrentLeagueMigrationVersion)
             {
                 return false;
             }
 
-            if (string.Equals(this.Settings.League, PreviousDefaultLeague, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(this.Settings.League, "Forbidden Rites", StringComparison.OrdinalIgnoreCase) ||
+                (!this.Settings.LeagueMigrationVersion.HasValue &&
+                 string.Equals(this.Settings.League, "Runes of Aldur", StringComparison.OrdinalIgnoreCase)))
             {
                 this.Settings.League = CurrentDefaultLeague;
             }
