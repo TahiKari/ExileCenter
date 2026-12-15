@@ -42,7 +42,7 @@
   "mono.unknown_anchor": "Unknown or unreadable rune",
   "mono.draw_on_map": "Draw value on map overlay",
   "mono.verisium_only": "Only Verisium Pile monoliths on map and minimap",
-  "mono.verisium_hint": "Keep monoliths offering a Verisium Pile and their Radar paths. A question mark indicates a possible reward. Hide other Expedition markers and routes on the maps.",
+  "mono.verisium_hint": "Keep monoliths offering a Verisium Pile and their Radar paths. A question mark indicates a possible reward. Configure individual markers in Radar under Icons Setting.",
   "mono.verisium_pile": "Verisium Pile",
   "exp.planner_caption": "Explosive-chain route planner",
   "exp.show_planner": "Show route planner",

@@ -341,10 +341,11 @@ namespace Radar
         public Dictionary<string, IconPicker> DeliriumIcons = new();
 
         /// <summary>
-        /// Icons to display on the map. Delirium includes the special spawners and bombs that
-        /// delirium brings and they can't be convered by base icons.
+        /// Expedition chests displayed on the map.
         /// </summary>
         public Dictionary<string, IconPicker> ExpeditionIcons = new();
+
+        public bool ExpeditionIconVisibilityInitialized;
 
         /// <summary>
         /// Icons to display on the map. Temple includes the Incursion waygate devices.
@@ -627,12 +628,18 @@ namespace Radar
 
             if (isOpened)
             {
+                var expedition = icons == this.ExpeditionIcons || icons == this.ExpeditionMarkerIcons ||
+                    icons == this.ExpeditionModelIcons || icons == this.ExpeditionRemnantIcons;
                 ImGui.Columns(2, $"icons columns##{headingText}", false);
                 foreach (var icon in icons)
                 {
-                    ImGui.Checkbox($"##show{headingText}{icon.Key}", ref icon.Value.Show);
+                    if (ImGui.Checkbox($"##show{headingText}{icon.Key}", ref icon.Value.Show) && expedition && icon.Value.Show)
+                    {
+                        icon.Value.EnsureVisibleScale();
+                    }
+
                     ImGui.SameLine();
-                    ImGui.Text(icon.Key);
+                    ImGui.TextUnformatted(expedition ? text.T($"icons.expedition.{icon.Key}", icon.Key) : icon.Key);
                     ImGui.NextColumn();
                     icon.Value.ShowSettingWidget(text);
                     ImGui.NextColumn();
@@ -748,6 +755,7 @@ namespace Radar
             this.AddDefaultExpeditionMarkerIcons(basicIconPathName);
             this.AddDefaultExpeditionModelIcons(basicIconPathName);
             this.AddDefaultExpeditionRemnantIcons(basicIconPathName);
+            this.InitializeExpeditionVisibility();
             this.AddDefaultRunestoneIcons(basicIconPathName);
             this.AddDefaultRitualIcons(basicIconPathName);
             this.AddDefaultAbyssIcons(basicIconPathName);
@@ -881,6 +889,22 @@ namespace Radar
             this.DeliriumIcons.TryAdd("Delirium Shard Boss", new IconPicker(iconPathName, 5, 73, 40, IconSize,
                 showPath: true,
                 pathColor: new System.Numerics.Vector4(1f, 0.6f, 0f, 1f)));
+        }
+
+        private void InitializeExpeditionVisibility()
+        {
+            // Migrate once. Keep each marker's size, path preference and colour for reactivation.
+            if (this.ExpeditionIconVisibilityInitialized) return;
+
+            foreach (var group in new[] { this.ExpeditionIcons, this.ExpeditionMarkerIcons, this.ExpeditionModelIcons, this.ExpeditionRemnantIcons })
+            {
+                foreach (var icon in group.Values)
+                {
+                    icon.Show = false;
+                }
+            }
+
+            this.ExpeditionIconVisibilityInitialized = true;
         }
 
         private void AddDefaultExpeditionIcons(string iconPathName)

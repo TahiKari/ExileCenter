@@ -105,6 +105,11 @@ namespace Radar
         [JsonIgnore]
         public bool Draw => this.Show && this.iconScale > 0f;
 
+        internal void EnsureVisibleScale()
+        {
+            if (this.iconScale <= 0f) this.iconScale = 30f;
+        }
+
         /// <summary>
         /// Gets or sets a value indicating whether to compute and draw a path to this entity type.
         /// </summary>

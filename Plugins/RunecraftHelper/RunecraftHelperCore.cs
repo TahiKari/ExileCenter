@@ -271,7 +271,7 @@ namespace RunecraftHelper
                             this.nextMonolithScanUtc = DateTime.MinValue;
                         }
                         if (ImGui.IsItemHovered())
-                            ImGui.SetTooltip(this.L("mono.verisium_hint", "Keep monoliths offering a Verisium Pile and their Radar paths. A question mark indicates a possible reward. Hide other Expedition markers and routes on the maps."));
+                            ImGui.SetTooltip(this.L("mono.verisium_hint", "Keep monoliths offering a Verisium Pile and their Radar paths. A question mark indicates a possible reward. Configure individual markers in Radar under Icons Setting."));
                         if (this.Settings.DrawMonolithValueOnMap)
                         {
                             ImGui.Indent();

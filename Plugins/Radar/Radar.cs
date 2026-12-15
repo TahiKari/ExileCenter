@@ -291,20 +291,20 @@ namespace Radar
                         this.Settings.DrawIconsSettingToImGui(
                             this.PluginText.T("icons.expedition_marker", "Expedition Marker Icons"),
                             this.Settings.ExpeditionMarkerIcons,
-                            this.PluginText.T("icons.expedition_marker.help", "Icons for expedition markers, keyed by MinimapIcon name. Set size to 0 to disable."),
+                            this.PluginText.T("icons.expedition_marker.help", "Icons for expedition markers, keyed by MinimapIcon name. Check each type to show it on both maps."),
                             this.PluginText);
                     
                         this.Settings.DrawIconsSettingToImGui(
                             this.PluginText.T("icons.expedition_model_marker", "Expedition Model Marker Icons"),
                             this.Settings.ExpeditionModelIcons,
                             this.PluginText.T("icons.expedition_model_marker.help", "Icons for expedition markers detected by their .ao model (works before detonation). " +
-                            "Set size to 0 to disable."),
+                            "Check each type to show it on both maps."),
                             this.PluginText);
                     
                         this.Settings.DrawIconsSettingToImGui(
                             this.PluginText.T("icons.expedition_remnant", "Expedition Remnant Icons"),
                             this.Settings.ExpeditionRemnantIcons,
-                            this.PluginText.T("icons.expedition_remnant.help", "Icons for expedition remnants with specific mods. Set size to 0 to disable."),
+                            this.PluginText.T("icons.expedition_remnant.help", "Icons for expedition remnants with specific mods. Check each type to show it on both maps."),
                             this.PluginText);
                     
                         this.Settings.DrawIconsSettingToImGui(
@@ -1036,19 +1036,9 @@ namespace Radar
             }
         }
 
-        private static bool HideExpeditionMarker(EntityTypes type, EntitySubtypes subtype, int group, uint id)
-        {
-            var visible = Core.ExpeditionMapMonolithIds;
-            if (visible == null) return false;
-            if (type == EntityTypes.Chest) return subtype == EntitySubtypes.ExpeditionChest;
-            if (type != EntityTypes.OtherImportantObjects) return false;
-            return group switch
-            {
-                RadarSettings.ExpeditionMarkerGroup or RadarSettings.ExpeditionRemnantGroup => true,
-                RadarSettings.RuneEncounterGroup => !visible.Contains(id),
-                _ => false,
-            };
-        }
+        private static bool HideMonolith(EntityTypes type, int group, uint id) =>
+            type == EntityTypes.OtherImportantObjects && group == RadarSettings.RuneEncounterGroup &&
+            Core.ExpeditionMapMonolithIds is { } visible && !visible.Contains(id);
 
         private void DrawMapIcons(Vector2 mapCenter, Vector2 trackingPos, float trackingHeight, float iconSizeMultiplier)
         {
@@ -1096,7 +1086,7 @@ namespace Radar
             foreach (var entity in currentAreaInstance.AwakeEntities)
             {
                 var entityValue = entity.Value;
-                if (HideExpeditionMarker(entityValue.EntityType, entityValue.EntitySubtype, entityValue.EntityCustomGroup, entityValue.Id))
+                if (HideMonolith(entityValue.EntityType, entityValue.EntityCustomGroup, entityValue.Id))
                     continue;
                 var isLoathsomeMire = entityValue.Path.StartsWith(LoathsomeMirePath, StringComparison.Ordinal);
                 var isDeliriumShardBoss = entityValue.Path.StartsWith(DeliriumShardBossPath, StringComparison.Ordinal);
@@ -1236,8 +1226,7 @@ namespace Radar
                                 break;
                             case EntitySubtypes.ExpeditionChest:
                                 if (entityValue.Path.Contains("LeagueFaction") &&
-                                    this.Settings.ExpeditionMarkerIcons.TryGetValue("Logbook", out var logbookIcon) &&
-                                    logbookIcon.Draw)
+                                    this.Settings.ExpeditionMarkerIcons.TryGetValue("Logbook", out var logbookIcon))
                                 {
                                     DrawIcon(logbookIcon);
                                 }
@@ -1562,7 +1551,7 @@ namespace Radar
             foreach (var entity in currentAreaInstance.AwakeEntities)
             {
                 var ev = entity.Value;
-                if (HideExpeditionMarker(ev.EntityType, ev.EntitySubtype, ev.EntityCustomGroup, ev.Id))
+                if (HideMonolith(ev.EntityType, ev.EntityCustomGroup, ev.Id))
                     continue;
                 var isLoathsomeMire = ev.Path.StartsWith(LoathsomeMirePath, StringComparison.Ordinal);
                 var isDeliriumShardBoss = ev.Path.StartsWith(DeliriumShardBossPath, StringComparison.Ordinal);
@@ -1631,7 +1620,7 @@ namespace Radar
                             EntitySubtypes.BreachChest => this.Settings.BreachIcons["Breach Chest"],
                             EntitySubtypes.Strongbox => baseIcons["Strongbox"],
                             EntitySubtypes.ExpeditionChest => ev.Path.Contains("LeagueFaction") &&
-                                this.Settings.ExpeditionMarkerIcons.TryGetValue("Logbook", out var lb) && lb.Draw
+                                this.Settings.ExpeditionMarkerIcons.TryGetValue("Logbook", out var lb)
                                     ? lb
                                     : this.Settings.ExpeditionIcons["Generic Expedition Chests"],
                             _ => baseIcons["All Other Chest"],
