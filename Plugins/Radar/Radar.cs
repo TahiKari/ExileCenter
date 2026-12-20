@@ -1218,6 +1218,12 @@ namespace Radar
                             case EntitySubtypes.None:
                                 DrawIcon(allOtherChestIcon);
                                 break;
+                            case EntitySubtypes.ConquerorsSmallChest:
+                                DrawIcon(baseIcons[RadarSettings.ConquerorsSmallChest]);
+                                break;
+                            case EntitySubtypes.ConquerorsSuppliesChest:
+                                DrawIcon(baseIcons[RadarSettings.ConquerorsSuppliesChest]);
+                                break;
                             case EntitySubtypes.ChestWithRareRarity:
                                 DrawIcon(rareChestIcon);
                                 break;
@@ -1615,6 +1621,8 @@ namespace Radar
 
                         IconPicker? chestIcon = ev.EntitySubtype switch
                         {
+                            EntitySubtypes.ConquerorsSmallChest => baseIcons[RadarSettings.ConquerorsSmallChest],
+                            EntitySubtypes.ConquerorsSuppliesChest => baseIcons[RadarSettings.ConquerorsSuppliesChest],
                             EntitySubtypes.ChestWithRareRarity => baseIcons["Rare Chests"],
                             EntitySubtypes.ChestWithMagicRarity => baseIcons["Magic Chests"],
                             EntitySubtypes.BreachChest => this.Settings.BreachIcons["Breach Chest"],

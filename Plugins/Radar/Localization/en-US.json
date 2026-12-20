@@ -11,6 +11,8 @@
   "icons.abyss.help": "Icons for Abyss nodes. 'Other' matches any remaining Abyss-path entity.",
   "icons.azmeri_spirits": "Azmeri Spirits",
   "icons.base_game": "BaseGame Icons",
+  "icons.base.Conquerors Crate": "Conquerors’ Crate",
+  "icons.base.Conquerors Supplies Chest": "Conquerors’ Supplies Chest",
   "icons.base_game.help": "Blockages icon can be set from Delve Icons category i.e. 'Blockage OR DelveWall'",
   "icons.boss": "Boss Icons",
   "icons.boss.help": "Icons for map boss arenas.",

@@ -690,7 +690,16 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
 
                 case EntityTypes.Chest:
                     this.TryGetComponent<Chest>(out var chestComp);
-                    if (this.Path.StartsWith("Metadata/Chests/LeaguesExpedition"))
+                    // Supplies have a MinimapIcon, but still need the normal chest opening state.
+                    if (this.Path == "Metadata/Chests/Conquerors/SmallChest")
+                    {
+                        this.EntitySubtype = EntitySubtypes.ConquerorsSmallChest;
+                    }
+                    else if (this.Path.StartsWith("Metadata/Chests/Conquerors/SuppliesChest", StringComparison.Ordinal))
+                    {
+                        this.EntitySubtype = EntitySubtypes.ConquerorsSuppliesChest;
+                    }
+                    else if (this.Path.StartsWith("Metadata/Chests/LeaguesExpedition"))
                     {
                         this.EntitySubtype = EntitySubtypes.ExpeditionChest;
                     }

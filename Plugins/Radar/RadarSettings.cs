@@ -19,6 +19,8 @@ namespace Radar
     public sealed class RadarSettings : IPSettings
     {
         private static readonly Vector2 IconSize = new(64, 64);
+        internal const string ConquerorsSmallChest = "Conquerors Crate";
+        internal const string ConquerorsSuppliesChest = "Conquerors Supplies Chest";
         private static int poiMonsterGroupNumber = 0;
 
         /// <summary>
@@ -639,7 +641,9 @@ namespace Radar
                     }
 
                     ImGui.SameLine();
-                    ImGui.TextUnformatted(expedition ? text.T($"icons.expedition.{icon.Key}", icon.Key) : icon.Key);
+                    ImGui.TextUnformatted(expedition ? text.T($"icons.expedition.{icon.Key}", icon.Key) :
+                        icons == this.BaseIcons && icon.Key is ConquerorsSmallChest or ConquerorsSuppliesChest
+                            ? text.T($"icons.base.{icon.Key}", icon.Key) : icon.Key);
                     ImGui.NextColumn();
                     icon.Value.ShowSettingWidget(text);
                     ImGui.NextColumn();
@@ -792,6 +796,10 @@ namespace Radar
             this.BaseIcons.TryAdd("Red Bestiary Monster", new IconPicker(iconPathName, 7, 2, 35, IconSize));
 
             this.BaseIcons.TryAdd("Stairs", new IconPicker(iconPathName, 4, 1, 40, IconSize));
+            this.BaseIcons.TryAdd(ConquerorsSmallChest, new IconPicker(iconPathName, 5, 41, 24, IconSize,
+                showPath: true, pathColor: new Vector4(0f, 0.72f, 1f, 1f)));
+            this.BaseIcons.TryAdd(ConquerorsSuppliesChest, new IconPicker(iconPathName, 1, 13, 34, IconSize,
+                showPath: true, pathColor: new Vector4(1f, 0.75f, 0.15f, 1f)));
         }
 
         private void AddDefaultAzmeriSpiritIcons(string iconPathName)

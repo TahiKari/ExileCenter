@@ -11,6 +11,8 @@
   "icons.abyss.help": "Icônes pour les nœuds Abyss. « Autre » correspond à toute entité restante du chemin des Abysses.",
   "icons.azmeri_spirits": "Azmeri Spirits",
   "icons.base_game": "Icônes du jeu de base",
+  "icons.base.Conquerors Crate": "Caisse des Conquérants",
+  "icons.base.Conquerors Supplies Chest": "Coffre de provisions des Conquérants",
   "icons.base_game.help": "L'icône des blocages peut être définie à partir de la catégorie Icônes Delve, c'est-à-dire « Blocage OU DelveWall »",
   "icons.boss": "Icônes de patron",
   "icons.boss.help": "Icônes pour les arènes de boss de carte.",

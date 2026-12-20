@@ -1,4 +1,5 @@
-ExileCenter 1.26.2
+ExileCenter 1.27.0
 
-- Atlas retrouve les liaisons entre les cartes du monde. Les itinéraires vers les cartes recherchées et les flèches vers les cibles hors écran peuvent de nouveau être calculés.
-- Les filtres, les cibles et les limites de distance de votre profil sont conservés.
+- Sur la carte de zone et la mini-carte, Radar repère les caisses des Conquérants en bleu et les grands coffres de provisions en doré dès que le jeu les signale. Les icônes disparaissent à l’ouverture.
+- Les deux chemins sont activés par défaut et suivent le terrain. Le réglage de masquage à proximité reste appliqué.
+- Dans Radar > Paramètres des icônes > Icônes du jeu de base, vous pouvez régler chaque icône et son chemin séparément. Les réglages des autres coffres restent inchangés.

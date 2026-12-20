@@ -78,5 +78,11 @@ namespace ExileCenter.RemoteEnums.Entity
         ///      A <see cref="EntityTypes.Item"/> that is in the inventory.
         /// </summary>
         InventoryItem,
+
+        /// <summary>Small chest from the Conquerors encounter.</summary>
+        ConquerorsSmallChest,
+
+        /// <summary>Supplies chest from the Conquerors encounter.</summary>
+        ConquerorsSuppliesChest,
     }
 }
