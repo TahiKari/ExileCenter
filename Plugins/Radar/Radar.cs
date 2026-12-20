@@ -1144,6 +1144,32 @@ namespace Radar
                         icon.UV1);
                 }
 
+                void DrawChestIcon(IconPicker icon, Vector2 defaultSprite, uint color)
+                {
+                    if (!icon.Draw)
+                    {
+                        return;
+                    }
+
+                    // Keep custom sprites and breakable props on the existing rendering path.
+                    if (icon.Clicked != defaultSprite || !entityValue.TryGetComponent<Chest>(out var chest) || !chest.IsLabelVisible)
+                    {
+                        DrawIcon(icon);
+                        return;
+                    }
+
+                    var width = iconSizeMultiplier * icon.IconScale;
+                    var half = new Vector2(width, width * 0.75f);
+                    var edge = width * 0.18f;
+                    var dark = ImGuiHelper.Color(12, 14, 20, 255);
+                    fgDraw.AddRectFilled(screenPos - half, screenPos + half, dark, edge * 2f);
+                    var inner = half - new Vector2(edge);
+                    fgDraw.AddRectFilled(screenPos - inner, screenPos + inner, color, edge);
+                    var seam = screenPos - new Vector2(0, edge * 0.5f);
+                    fgDraw.AddLine(seam - new Vector2(inner.X, 0), seam + new Vector2(inner.X, 0), dark, edge);
+                    fgDraw.AddRectFilled(seam - new Vector2(edge), seam + new Vector2(edge, edge * 1.6f), dark);
+                }
+
                 IconPicker? azmeriSpiritIcon = null;
                 if (isAzmeriSpiritCandidate && hasAzmeriMinimapIcon)
                 {
@@ -1216,7 +1242,7 @@ namespace Radar
                         switch (entityValue.EntitySubtype)
                         {
                             case EntitySubtypes.None:
-                                DrawIcon(allOtherChestIcon);
+                                DrawChestIcon(allOtherChestIcon, new Vector2(6, 9), ImGuiHelper.Color(255, 255, 255, 255));
                                 break;
                             case EntitySubtypes.ConquerorsSmallChest:
                                 DrawIcon(baseIcons[RadarSettings.ConquerorsSmallChest]);
@@ -1225,10 +1251,10 @@ namespace Radar
                                 DrawIcon(baseIcons[RadarSettings.ConquerorsSuppliesChest]);
                                 break;
                             case EntitySubtypes.ChestWithRareRarity:
-                                DrawIcon(rareChestIcon);
+                                DrawChestIcon(rareChestIcon, new Vector2(4, 48), ImGuiHelper.Color(255, 220, 48, 255));
                                 break;
                             case EntitySubtypes.ChestWithMagicRarity:
-                                DrawIcon(magicChestIcon);
+                                DrawChestIcon(magicChestIcon, new Vector2(1, 13), ImGuiHelper.Color(72, 157, 255, 255));
                                 break;
                             case EntitySubtypes.ExpeditionChest:
                                 if (entityValue.Path.Contains("LeagueFaction") &&

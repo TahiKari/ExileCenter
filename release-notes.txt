@@ -1,5 +1,4 @@
-ExileCenter 1.27.0
+ExileCenter 1.27.1
 
-- Sur la carte de zone et la mini-carte, Radar repère les caisses des Conquérants en bleu et les grands coffres de provisions en doré dès que le jeu les signale. Les icônes disparaissent à l’ouverture.
-- Les deux chemins sont activés par défaut et suivent le terrain. Le réglage de masquage à proximité reste appliqué.
-- Dans Radar > Paramètres des icônes > Icônes du jeu de base, vous pouvez régler chaque icône et son chemin séparément. Les réglages des autres coffres restent inchangés.
+- Radar affiche les coffres ordinaires fermés avec un pictogramme de coffre contrasté sur la carte de zone et la mini-carte. Le blanc indique un coffre normal, le bleu un coffre magique et le jaune un coffre rare.
+- Aucun chemin ajouté pour ces trois catégories. Les icônes personnalisées et les trajets des caisses et coffres de provisions des Conquérants sont conservés.
