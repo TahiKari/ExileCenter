@@ -64,7 +64,7 @@ namespace ExileCenter.RemoteObjects.States.InGameStateObjects
         // reverse engineering (dfb52db through afecda4), based on live-memory inspection and
         // Ghidra analysis. Keep the behavioral notes with the offsets when updating them.
         // The panel owns a flat vector of {unknown, source grid, target grid} connection edges.
-        private const int AtlasNodeConnectionsVectorOffset = 0x5F0;
+        private const int AtlasNodeConnectionsVectorOffset = 0x5F8;
         private const int AtlasNodeContentNameOffset = 0x278;
 
         // The separate vector<u32> content-token store contains alternating

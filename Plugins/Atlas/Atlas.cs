@@ -41,7 +41,7 @@ namespace Atlas
         // is {int unknown; grid Source; grid Target}; Source/Target are grid coords matched against
         // each node's grid (0.5.5: node+0x310, was 0x320 -- see the core reader for the proof).
         // NOTE: this plugin takes GridPosition from GameHelper's AtlasMapNode, so the core fix covers it.
-        private const int AtlasConnectionsVectorOffset = 0x5F0;
+        private const int AtlasConnectionsVectorOffset = 0x5F8;
 
         // fp of the "you are here" marker child (shares the node-list container fp, not the
         // map-node fp 0x542EF3). Used to locate the player's current atlas node by screen position.

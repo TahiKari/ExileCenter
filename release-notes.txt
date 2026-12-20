@@ -1,5 +1,4 @@
-ExileCenter 1.26.1
+ExileCenter 1.26.2
 
-- Radar masque les 17 types de petits marqueurs d’Expédition et leurs tracés sur la carte et la minicarte, y compris les marqueurs inconnus violets et dorés. Ce réglage s’applique une seule fois à chaque profil lors du premier chargement.
-- Pour les réactiver séparément, ouvrez F11 → Radar → Paramètres des icônes, puis les rubriques Expédition. Les choix sont conservés. Une icône de taille nulle reprend une taille de 30 si vous la réactivez.
-- Les stèles de vérisium et leurs tracés restent indépendants. Le filtre des stèles laisse passer les marqueurs que vous réactivez. Les journaux de bord masqués ne réapparaissent plus comme coffres ordinaires.
+- Atlas retrouve les liaisons entre les cartes du monde. Les itinéraires vers les cartes recherchées et les flèches vers les cibles hors écran peuvent de nouveau être calculés.
+- Les filtres, les cibles et les limites de distance de votre profil sont conservés.
