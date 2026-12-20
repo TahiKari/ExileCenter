@@ -22,6 +22,7 @@ namespace Autopot
     {
         private readonly Stopwatch key1Cooldown = Stopwatch.StartNew();
         private readonly Stopwatch key2Cooldown = Stopwatch.StartNew();
+        private bool waitingForShieldRecovery;
 
         private VitalsSnapshot lastVitals;
         private string serviceStatus = "Stopped";
@@ -464,6 +465,10 @@ namespace Autopot
 
         private void EvaluateTriggers()
         {
+            // A missing shield reading must not re-arm a second charge.
+            if (lastVitals.HasEnergyShield && lastVitals.EsPercent > Settings.HpThresholdPercent)
+                waitingForShieldRecovery = false;
+
             bool key1Trigger = Settings.Key1Enabled && ShouldTriggerKey1(lastVitals);
             bool key2Trigger = Settings.Key2Enabled && ShouldTriggerKey2(lastVitals);
 
@@ -472,7 +477,11 @@ namespace Autopot
                 bool sent = _vigemReady
                     ? PressViGEmButton(Settings.ControllerKey1Button)
                     : PressFlaskKey(Settings.Key1);
-                if (sent) key1Cooldown.Restart();
+                if (sent)
+                {
+                    key1Cooldown.Restart();
+                    waitingForShieldRecovery = Settings.LogicMode is LogicMode.EnergyShield or LogicMode.ManaAndEs;
+                }
             }
 
             if (key2Trigger && key2Cooldown.ElapsedMilliseconds >= Settings.Key2DelayMs)
@@ -503,10 +512,10 @@ namespace Autopot
         {
             LogicMode.ManaAndLife => v.HpPercent <= Settings.HpThresholdPercent,
             LogicMode.LifeOnly => v.HpPercent <= Settings.HpThresholdPercent,
-            LogicMode.EnergyShield => v.EsPercent <= Settings.HpThresholdPercent,
+            LogicMode.EnergyShield or LogicMode.ManaAndEs =>
+                v.HasEnergyShield && !waitingForShieldRecovery && v.EsPercent <= Settings.HpThresholdPercent,
             LogicMode.HybridLifeEs => v.HybridPercent <= Settings.HpThresholdPercent,
             LogicMode.ManaOnly => false,
-            LogicMode.ManaAndEs => v.EsPercent <= Settings.HpThresholdPercent,
             LogicMode.LifeEsMana => v.HpPercent <= Settings.HpThresholdPercent || v.EsPercent <= Settings.HpThresholdPercent,
             _ => false,
         };

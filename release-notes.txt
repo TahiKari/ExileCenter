@@ -1,4 +1,5 @@
-ExileCenter 1.27.1
+ExileCenter 1.27.2
 
-- Radar affiche les coffres ordinaires fermés avec un pictogramme de coffre contrasté sur la carte de zone et la mini-carte. Le blanc indique un coffre normal, le bleu un coffre magique et le jaune un coffre rare.
-- Aucun chemin ajouté pour ces trois catégories. Les icônes personnalisées et les trajets des caisses et coffres de provisions des Conquérants sont conservés.
+- AutoPot envoie un seul appui sur la première touche tant que le bouclier d’énergie reste au seuil ou en dessous, en mode Bouclier d’énergie seul ou Bouclier d’énergie + mana.
+- Après un appui, le bouclier doit repasser au-dessus du seuil avant une nouvelle activation. Le délai configuré reste respecté.
+- Le mana conserve son déclenchement indépendant. Les touches, les seuils et les autres modes restent inchangés.
