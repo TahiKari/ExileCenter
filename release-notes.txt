@@ -1,5 +1,5 @@
-ExileCenter 1.27.2
+ExileCenter 1.27.3
 
-- AutoPot envoie un seul appui sur la première touche tant que le bouclier d’énergie reste au seuil ou en dessous, en mode Bouclier d’énergie seul ou Bouclier d’énergie + mana.
-- Après un appui, le bouclier doit repasser au-dessus du seuil avant une nouvelle activation. Le délai configuré reste respecté.
-- Le mana conserve son déclenchement indépendant. Les touches, les seuils et les autres modes restent inchangés.
+- Radar garde le chemin vers les coffres de provisions des Conquérants jusqu’à leur ouverture, même après un passage à proximité.
+- Les chemins des coffres normaux, magiques et rares sont activés sur la carte de zone et la mini-carte. Leurs couleurs par défaut sont le blanc, le bleu et le jaune. Chaque chemin reste réglable séparément.
+- Tant que le trajet sur le terrain est indisponible, un trait direct indique la direction du coffre. Le masquage à proximité reste inchangé pour les autres repères.

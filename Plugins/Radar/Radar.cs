@@ -85,7 +85,7 @@ namespace Radar
         private long nextEntityFullRecomputeTime = 0;
         private Dictionary<uint, List<Vector2>?> entityPathCache = new();
         private Task? pendingEntityPathTask = null;
-        private readonly List<(uint entityId, Vector2 gridPos, Vector4 color)> entityPathSnapshot = new();
+        private readonly List<(uint entityId, Vector2 gridPos, Vector4 color, float? chestHeight)> entityPathSnapshot = new();
         private readonly List<(string cacheKey, Vector2 gridPos, Vector4 color)> tileIconPathSnapshot = new();
         private Dictionary<string, List<Vector2>?> tileIconPathCache = new();
 
@@ -1568,15 +1568,14 @@ namespace Radar
             var baseIcons = this.Settings.BaseIcons;
 
             // Helper: if icon exists and has ShowPath, add to snapshot
-            void TryAdd(uint entityId, Vector2 ePos, IconPicker icon)
+            void TryAdd(uint entityId, Vector2 ePos, IconPicker icon, float? chestHeight = null)
             {
                 if (icon != null && icon.ShowPath && icon.Draw)
                 {
-                    // Record "reached" here (player position is available), but keep the
-                    // target in the snapshot so the background recompute pipeline stays
-                    // stable. Reached paths are skipped at draw time instead.
-                    this.MarkReachedIfClose($"entity|{entityId}", pPos, ePos);
-                    this.entityPathSnapshot.Add((entityId, ePos, icon.PathColor));
+                    // Closed chests stay on the map until opened, even after walking past them.
+                    if (!chestHeight.HasValue)
+                        this.MarkReachedIfClose($"entity|{entityId}", pPos, ePos);
+                    this.entityPathSnapshot.Add((entityId, ePos, icon.PathColor, chestHeight));
                 }
             }
 
@@ -1645,6 +1644,12 @@ namespace Radar
                             break;
                         }
 
+                        bool ordinary = ev.EntitySubtype is EntitySubtypes.None or
+                            EntitySubtypes.ChestWithMagicRarity or EntitySubtypes.ChestWithRareRarity;
+                        // Pots and other breakable props share the normal chest component.
+                        if (ordinary && (!ev.TryGetComponent<Chest>(out var chest) || !chest.IsLabelVisible))
+                            break;
+
                         IconPicker? chestIcon = ev.EntitySubtype switch
                         {
                             EntitySubtypes.ConquerorsSmallChest => baseIcons[RadarSettings.ConquerorsSmallChest],
@@ -1659,7 +1664,8 @@ namespace Radar
                                     : this.Settings.ExpeditionIcons["Generic Expedition Chests"],
                             _ => baseIcons["All Other Chest"],
                         };
-                        TryAdd(eId, ePos, chestIcon);
+                        bool untilOpened = ordinary || ev.EntitySubtype == EntitySubtypes.ConquerorsSuppliesChest;
+                        TryAdd(eId, ePos, chestIcon, untilOpened ? er.TerrainHeight : null);
                         break;
 
                     case EntityTypes.Shrine:
@@ -1960,7 +1966,7 @@ namespace Radar
             // each cycle), so we never mutate data a running task is reading. Reached entries
             // drop out of the cache on the next swap, and the draw path skips them regardless.
             var snap = this.entityPathSnapshot
-                .Where(e => !this.IsReached($"entity|{e.entityId}")).ToArray();
+                .Where(e => e.chestHeight.HasValue || !this.IsReached($"entity|{e.entityId}")).ToArray();
             var tileSnap = this.tileIconPathSnapshot
                 .Where(t => !this.IsReached(t.cacheKey)).ToArray();
             var segs = forceFull ? 0 : this.Settings.PathRecomputeSegments;
@@ -1974,7 +1980,7 @@ namespace Radar
             this.pendingEntityPathTask = Task.Run(() =>
             {
                 var newCache = new Dictionary<uint, List<Vector2>?>();
-                foreach (var (id, pos, _) in snap)
+                foreach (var (id, pos, _, _) in snap)
                 {
                     oldEntityCache.TryGetValue(id, out var prev);
                     newCache[id] = ComputePath(wd, bpr, pp, pos, doors, prev, segs);
@@ -2022,21 +2028,26 @@ namespace Radar
 
             var thickness = this.Settings.IconPathThickness;
 
-            foreach (var (entityId, _, color) in this.entityPathSnapshot)
+            foreach (var (entityId, pos, color, chestHeight) in this.entityPathSnapshot)
             {
-                // Reached targets are excluded from recompute, so they fall out of the cache
-                // on the next swap and the lookup below skips them — no explicit check needed.
-                if (!this.entityPathCache.TryGetValue(entityId, out var cachedPath) ||
-                    cachedPath == null || cachedPath.Count <= 1)
-                {
-                    continue;
-                }
-
                 var pathColor = ImGuiHelper.Color(
                     (uint)(color.X * 255),
                     (uint)(color.Y * 255),
                     (uint)(color.Z * 255),
                     (uint)(color.W * 255));
+
+                if (!this.entityPathCache.TryGetValue(entityId, out var cachedPath) ||
+                    cachedPath == null || cachedPath.Count <= 1)
+                {
+                    // The chest itself can occupy a blocked cell. Keep a direction indicator.
+                    if (chestHeight.HasValue)
+                    {
+                        var end = mapCenter + Helper.DeltaInWorldToMapDelta(pos - trackingPos, chestHeight.Value - trackingHeight);
+                        fgDraw.AddLine(mapCenter, end, pathColor, thickness + 1f);
+                    }
+
+                    continue;
+                }
 
                 var startPt = cachedPath[0];
                 var startPtHeight = Helper.GetTerrainHeight(gridHeightData, startPt);

@@ -300,6 +300,7 @@ namespace Radar
         /// Icons to display on the map. Base game includes normal chests, strongboxes, monsters etc.
         /// </summary>
         public Dictionary<string, IconPicker> BaseIcons = new();
+        public bool ChestPathsInitialized;
 
         /// <summary>
         /// Icons to display on the map for Azmeri Spirits, keyed by display name.
@@ -800,6 +801,26 @@ namespace Radar
                 showPath: true, pathColor: new Vector4(0f, 0.72f, 1f, 1f)));
             this.BaseIcons.TryAdd(ConquerorsSuppliesChest, new IconPicker(iconPathName, 1, 13, 34, IconSize,
                 showPath: true, pathColor: new Vector4(1f, 0.75f, 0.15f, 1f)));
+            this.InitializeChestPaths();
+        }
+
+        private void InitializeChestPaths()
+        {
+            // Apply once to existing profiles as well. Later changes in the icon picker win.
+            if (this.ChestPathsInitialized) return;
+
+            void Enable(string key, Vector4 color)
+            {
+                var icon = this.BaseIcons[key];
+                if (!icon.ShowPath && icon.PathColor == new Vector4(0f, 1f, 1f, 1f))
+                    icon.PathColor = color;
+                icon.ShowPath = true;
+            }
+
+            Enable("All Other Chest", Vector4.One);
+            Enable("Magic Chests", new Vector4(72f / 255, 157f / 255, 1f, 1f));
+            Enable("Rare Chests", new Vector4(1f, 220f / 255, 48f / 255, 1f));
+            this.ChestPathsInitialized = true;
         }
 
         private void AddDefaultAzmeriSpiritIcons(string iconPathName)
