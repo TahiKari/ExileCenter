@@ -1,5 +1,5 @@
-ExileCenter 1.27.3
+ExileCenter 1.27.4
 
-- Radar garde le chemin vers les coffres de provisions des Conquérants jusqu’à leur ouverture, même après un passage à proximité.
-- Les chemins des coffres normaux, magiques et rares sont activés sur la carte de zone et la mini-carte. Leurs couleurs par défaut sont le blanc, le bleu et le jaune. Chaque chemin reste réglable séparément.
-- Tant que le trajet sur le terrain est indisponible, un trait direct indique la direction du coffre. Le masquage à proximité reste inchangé pour les autres repères.
+- Le Radar mémorise chaque coffre de provisions des Conquérants dans sa zone. Après détection, le trait reste visible quand vous vous éloignez et disparaît lorsque le Radar constate l’ouverture du coffre.
+- Le Radar recherche aussi ces coffres parmi les objets distants signalés par le jeu. La distance de première détection dépend des données disponibles.
+- Les options de visibilité, les couleurs des chemins et les autres types de coffres sont conservés.

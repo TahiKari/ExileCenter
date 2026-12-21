@@ -19,6 +19,7 @@ namespace Radar
     using ExileCenter.RemoteEnums;
     using ExileCenter.RemoteEnums.Entity;
     using ExileCenter.RemoteObjects.Components;
+    using ExileCenter.RemoteObjects.States.InGameStateObjects;
     using ExileCenter.Utils;
     using ImGuiNET;
     using Newtonsoft.Json;
@@ -101,8 +102,10 @@ namespace Radar
         // instance. Fed by the awake-entity pass and a throttled scan of the game's larger-range
         // SleepingEntities map, so they appear well beyond the network bubble and persist once seen.
         private const int TrackedScanIntervalMs = 1000;
-        private readonly Dictionary<string, ConcurrentDictionary<string, (Vector2 gridPos, float height, string category, string iconKey)>> trackedNodesByArea = new();
-        private ConcurrentDictionary<string, (Vector2 gridPos, float height, string category, string iconKey)> trackedNodes = new();
+        private readonly record struct TrackedNode(Vector2 GridPos, float Height, string Category,
+            string IconKey, uint? SuppliesId = null, bool Opened = false);
+        private readonly Dictionary<string, ConcurrentDictionary<string, TrackedNode>> trackedNodesByArea = new();
+        private ConcurrentDictionary<string, TrackedNode> trackedNodes = new();
         private long nextTrackedScanTime;
         private Task? pendingTrackedScanTask;
 
@@ -1248,8 +1251,7 @@ namespace Radar
                                 DrawIcon(baseIcons[RadarSettings.ConquerorsSmallChest]);
                                 break;
                             case EntitySubtypes.ConquerorsSuppliesChest:
-                                DrawIcon(baseIcons[RadarSettings.ConquerorsSuppliesChest]);
-                                break;
+                                break; // Drawn once from the per-area cache below.
                             case EntitySubtypes.ChestWithRareRarity:
                                 DrawChestIcon(rareChestIcon, new Vector2(4, 48), ImGuiHelper.Color(255, 220, 48, 255));
                                 break;
@@ -1516,8 +1518,8 @@ namespace Radar
             // cached positions stay valid.
             foreach (var node in this.trackedNodes)
             {
-                var (gridPos, height, category, iconKey) = node.Value;
-                var icon = this.ResolveTrackedIcon(category, iconKey);
+                var (gridPos, height, category, _, _, _) = node.Value;
+                var icon = this.ResolveTrackedIcon(node.Value);
                 if (icon == null || !icon.Draw)
                 {
                     continue;
@@ -1553,11 +1555,6 @@ namespace Radar
             this.entityPathSnapshot.Clear();
             this.tileIconPathSnapshot.Clear();
 
-            if (!this.Settings.ShowEntityPaths)
-            {
-                return;
-            }
-
             var currentAreaInstance = Core.States.InGameStateObject.CurrentAreaInstance;
             if (!currentAreaInstance.Player.TryGetComponent<Render>(out var playerRender))
             {
@@ -1582,6 +1579,16 @@ namespace Radar
             foreach (var entity in currentAreaInstance.AwakeEntities)
             {
                 var ev = entity.Value;
+                // Record openings before the Useless filter, even with paths switched off.
+                if (ev.EntitySubtype == EntitySubtypes.ConquerorsSuppliesChest)
+                {
+                    TrackSupplies(this.trackedNodes, entity.Key.id, ev);
+                    continue;
+                }
+
+                if (!this.Settings.ShowEntityPaths)
+                    continue;
+
                 if (HideMonolith(ev.EntityType, ev.EntityCustomGroup, ev.Id))
                     continue;
                 var isLoathsomeMire = ev.Path.StartsWith(LoathsomeMirePath, StringComparison.Ordinal);
@@ -1653,7 +1660,6 @@ namespace Radar
                         IconPicker? chestIcon = ev.EntitySubtype switch
                         {
                             EntitySubtypes.ConquerorsSmallChest => baseIcons[RadarSettings.ConquerorsSmallChest],
-                            EntitySubtypes.ConquerorsSuppliesChest => baseIcons[RadarSettings.ConquerorsSuppliesChest],
                             EntitySubtypes.ChestWithRareRarity => baseIcons["Rare Chests"],
                             EntitySubtypes.ChestWithMagicRarity => baseIcons["Magic Chests"],
                             EntitySubtypes.BreachChest => this.Settings.BreachIcons["Breach Chest"],
@@ -1664,8 +1670,7 @@ namespace Radar
                                     : this.Settings.ExpeditionIcons["Generic Expedition Chests"],
                             _ => baseIcons["All Other Chest"],
                         };
-                        bool untilOpened = ordinary || ev.EntitySubtype == EntitySubtypes.ConquerorsSuppliesChest;
-                        TryAdd(eId, ePos, chestIcon, untilOpened ? er.TerrainHeight : null);
+                        TryAdd(eId, ePos, chestIcon, ordinary ? er.TerrainHeight : null);
                         break;
 
                     case EntityTypes.Shrine:
@@ -1848,6 +1853,9 @@ namespace Radar
                 }
             }
 
+            if (!this.Settings.ShowEntityPaths)
+                return;
+
             // --- Terrain-tile icon paths (Temple, Runestone, Boss Arena, Stairs) ---
             var tgtLocations = currentAreaInstance.TgtTilesLocations;
             foreach (var tgtKV in tgtLocations)
@@ -1891,10 +1899,16 @@ namespace Radar
             // Reused through the tile-path machinery (computed + drawn the same way).
             foreach (var node in this.trackedNodes)
             {
-                var (gridPos, _, category, iconKey) = node.Value;
-                var icon = this.ResolveTrackedIcon(category, iconKey);
+                var (gridPos, height, category, _, suppliesId, _) = node.Value;
+                var icon = this.ResolveTrackedIcon(node.Value);
                 if (icon == null || !icon.ShowPath || !icon.Draw)
                 {
+                    continue;
+                }
+
+                if (suppliesId.HasValue)
+                {
+                    TryAdd(suppliesId.Value, gridPos, icon, height);
                     continue;
                 }
 
@@ -2110,7 +2124,7 @@ namespace Radar
             if (string.IsNullOrEmpty(areaHash))
             {
                 this.reachedPathKeys = new HashSet<string>();
-                this.trackedNodes = new ConcurrentDictionary<string, (Vector2, float, string, string)>();
+                this.trackedNodes = new();
                 return;
             }
 
@@ -2124,7 +2138,7 @@ namespace Radar
 
             if (!this.trackedNodesByArea.TryGetValue(areaHash, out var tracked))
             {
-                tracked = new ConcurrentDictionary<string, (Vector2, float, string, string)>();
+                tracked = new();
                 this.trackedNodesByArea[areaHash] = tracked;
             }
 
@@ -2139,7 +2153,25 @@ namespace Radar
         private void RecordTrackedNode(string category, string iconKey, Vector2 gridPos, float height)
         {
             var key = $"{category}|{iconKey}|{(int)gridPos.X}|{(int)gridPos.Y}";
-            this.trackedNodes[key] = (gridPos, height, category, iconKey);
+            this.trackedNodes[key] = new(gridPos, height, category, iconKey);
+        }
+
+        private static void TrackSupplies(ConcurrentDictionary<string, TrackedNode> target, uint id, Entity entity)
+        {
+            if (!entity.TryGetComponent<Chest>(out var chest) || !entity.TryGetComponent<Render>(out var render))
+                return;
+
+            var grid = render.GridPosition;
+            var pos = new Vector2(grid.X, grid.Y);
+            var key = $"supplies|{(int)pos.X}|{(int)pos.Y}";
+            var node = new TrackedNode(pos, render.TerrainHeight, "supplies",
+                RadarSettings.ConquerorsSuppliesChest, id, chest.IsOpened);
+
+            // An older sleeping scan must never restore a chest already seen open.
+            if (node.Opened)
+                target[key] = node;
+            else
+                target.TryAdd(key, node);
         }
 
         /// <summary>
@@ -2170,10 +2202,23 @@ namespace Radar
         /// <summary>
         /// Resolves the configured icon for a tracked node's category + key.
         /// </summary>
-        private IconPicker? ResolveTrackedIcon(string category, string iconKey)
+        private IconPicker? ResolveTrackedIcon(TrackedNode node)
         {
-            var dict = category == "strongbox" ? this.Settings.StrongboxIcons : this.Settings.AbyssIcons;
-            return dict.TryGetValue(iconKey, out var icon) ? icon : null;
+            if (node.Opened)
+                return null;
+
+            if (node.SuppliesId is uint id && this.Settings.HideOutsideNetworkBubble &&
+                (!Core.States.InGameStateObject.CurrentAreaInstance.AwakeEntities.TryGetValue(new() { id = id }, out var entity) ||
+                 !entity.IsValid))
+                return null;
+
+            var dict = node.Category switch
+            {
+                "supplies" => this.Settings.BaseIcons,
+                "strongbox" => this.Settings.StrongboxIcons,
+                _ => this.Settings.AbyssIcons,
+            };
+            return dict.TryGetValue(node.IconKey, out var icon) ? icon : null;
         }
 
         /// <summary>
@@ -2184,7 +2229,10 @@ namespace Radar
         /// </summary>
         private void RebuildTrackedNodes()
         {
+            var scanSupplies = !this.Settings.HideOutsideNetworkBubble &&
+                this.Settings.BaseIcons.TryGetValue(RadarSettings.ConquerorsSuppliesChest, out var supplies) && supplies.Draw;
             var anyEnabled =
+                scanSupplies ||
                 (this.Settings.AbyssIcons.TryGetValue("Abyss Crack", out var crackIcon) && crackIcon.Draw) ||
                 (this.Settings.AbyssIcons.TryGetValue("Abyss Pit", out var pitIcon) && pitIcon.Draw) ||
                 this.Settings.StrongboxIcons.Values.Any(i => i.Draw);
@@ -2208,12 +2256,21 @@ namespace Radar
 
             var areaInstance = Core.States.InGameStateObject.CurrentAreaInstance;
             var target = this.trackedNodes;
+            var areaHash = areaInstance.AreaHash;
             this.pendingTrackedScanTask = Task.Run(() =>
             {
                 areaInstance.ScanSleepingEntities(
-                    p => ClassifyTrackedPath(p) != null,
+                    p => (scanSupplies && p.StartsWith("Metadata/Chests/Conquerors/SuppliesChest", StringComparison.Ordinal)) ||
+                         ClassifyTrackedPath(p) != null,
                     (key, entity) =>
                     {
+                        if (entity.EntitySubtype == EntitySubtypes.ConquerorsSuppliesChest)
+                        {
+                            if (areaInstance.AreaHash == areaHash)
+                                TrackSupplies(target, key.id, entity);
+                            return;
+                        }
+
                         if (!entity.TryGetComponent<Render>(out var r))
                         {
                             return;
@@ -2228,7 +2285,7 @@ namespace Radar
                         var (category, iconKey) = classified.Value;
                         var gridPos = new Vector2(r.GridPosition.X, r.GridPosition.Y);
                         var k = $"{category}|{iconKey}|{(int)gridPos.X}|{(int)gridPos.Y}";
-                        target[k] = (gridPos, r.TerrainHeight, category, iconKey);
+                        target[k] = new(gridPos, r.TerrainHeight, category, iconKey);
                     });
             });
         }
