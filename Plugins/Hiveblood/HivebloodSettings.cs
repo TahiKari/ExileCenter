@@ -22,6 +22,8 @@ namespace Hiveblood
 
         public bool ShowOnlyWithInventory = true;
         public bool ShowAlways = false;
+        public bool ShowHiveblood = true;
+        public bool ShowCrystals = true;
 
         public HivebloodOverlayAnchor OverlayAnchor = HivebloodOverlayAnchor.InventoryBottomNearGold;
         public Vector2 OverlayOffset = new(8f, -4f);

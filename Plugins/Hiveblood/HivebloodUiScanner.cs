@@ -9,19 +9,20 @@ namespace Hiveblood
     internal sealed class HivebloodUiScanner
     {
         private const int UiElementChildrenOffset = 0x10;
-        private const int UiElementFlagsOffset = 0x180;
-        private const int NameWStringOffset = 0x390;
+        private const int UiElementFlagsOffset = 0x168;
+        private const int NameWStringOffset = 0x490;
         private const uint IsVisibleMask = 0x800;
         private const int MaxNodesPerScan = 6000;
         private const int MaxDepth = 22;
         private const int MaxLabelChildrenToMerge = 6;
 
+        private const string Resource = @"(?:hiveblood|sang\s+de\s+ruchen[ée])";
         private static readonly Regex TreeTotalPattern = new(
-            @"hiveblood\s*:\s*([0-9][0-9\s,.\u00A0\u202F\u2009]*)",
+            @"^\s*" + Resource + @"\s*:\s*([0-9][0-9\s,.]*)\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         private static readonly Regex GainPattern = new(
-            @"\+\s*([0-9][0-9\s,.\u00A0\u202F\u2009]*)\s*hiveblood",
+            @"\+\s*([0-9][0-9\s,.]*)\s*" + Resource,
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         private static readonly Regex DigitsOnly = new(@"[^\d]", RegexOptions.Compiled);
@@ -37,17 +38,80 @@ namespace Hiveblood
 
         private IntPtr processHandle = IntPtr.Zero;
         private int handlePid;
+        private int treeIndex = 22;
+        private int templeIndex = 68;
+
+        private IntPtr Child(IntPtr node, int index)
+        {
+            if (node == IntPtr.Zero || !this.TryReadStdVector(node + UiElementChildrenOffset, out var first, out var last)
+                || last - first > 500 * IntPtr.Size || last - first < (index + 1) * IntPtr.Size)
+                return IntPtr.Zero;
+            return this.ReadPtr(first + index * IntPtr.Size);
+        }
+
+        private string Label(IntPtr node) =>
+            node == IntPtr.Zero ? string.Empty : this.ReadStdWString(node + NameWStringOffset);
+
+        private bool IsPanel(IntPtr panel, bool temple)
+        {
+            if (panel == IntPtr.Zero) return false;
+            if (!temple) return this.ReadStdWString(panel + 0x98) == "brequel_skill_tree_window";
+            var title = this.Label(this.Child(this.Child(panel, 2), 0)).Trim();
+            return title.Equals("Console du Temple", StringComparison.OrdinalIgnoreCase)
+                || title.Equals("Temple Console", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Child order can change. Recheck the panel before accepting a value, even when hidden.
+        private IntPtr FindPanel(IntPtr root, ref int index, bool temple)
+        {
+            var panel = this.Child(root, index);
+            if (this.IsPanel(panel, temple)) return panel;
+            if (!this.TryReadStdVector(root + UiElementChildrenOffset, out var first, out var last)) return IntPtr.Zero;
+            int count = (int)Math.Min(500L, (long)(last - first) / IntPtr.Size);
+            for (int i = 0; i < count; i++)
+            {
+                panel = this.ReadPtr(first + i * IntPtr.Size);
+                if (!this.IsPanel(panel, temple)) continue;
+                index = i;
+                return panel;
+            }
+            return IntPtr.Zero;
+        }
+
+        internal static int? ParseCrystals(string label)
+        {
+            var parts = label.Split('/');
+            return parts.Length == 2 && parts[1].Trim() == "60"
+                && int.TryParse(parts[0].Trim(), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int value) && value is >= 0 and <= 60
+                ? value : null;
+        }
 
         internal bool TryScan(
             IntPtr gameUiRoot,
             out long? treeTotal,
+            out int? crystals,
             List<long> gains)
         {
             treeTotal = null;
+            crystals = null;
             gains.Clear();
             if (!this.EnsureProcess() || gameUiRoot == IntPtr.Zero)
             {
                 return false;
+            }
+
+            // These counters are populated even outside the temple and with the tree closed.
+            var temple = this.FindPanel(gameUiRoot, ref this.templeIndex, true);
+            var launch = this.Child(temple, 8);
+            crystals = ParseCrystals(this.Label(this.Child(this.Child(launch, 1), 0)));
+            var tree = this.FindPanel(gameUiRoot, ref this.treeIndex, false);
+            var flow = this.Child(this.Child(tree, 5), 0);
+            var match = TreeTotalPattern.Match(this.Label(this.Child(this.Child(flow, 0), 0)));
+            if (match.Success && TryParseAmount(match.Groups[1].Value, out var amount) && amount <= HivebloodSettings.HivebloodCap)
+            {
+                treeTotal = amount;
+                return true; // Don't add popups to an authoritative balance.
             }
 
             this.queue.Clear();
@@ -65,12 +129,14 @@ namespace Hiveblood
                 }
 
                 nodes++;
-                if (this.IsUiElementVisible(addr))
+                if (depth > 0 && !this.IsUiElementVisible(addr)) continue;
+                if (depth > 0)
                 {
                     foreach (var text in this.ReadCandidateTexts(addr))
                     {
                         if (text.Length < 8 ||
-                            !text.Contains("hiveblood", StringComparison.OrdinalIgnoreCase))
+                            (!text.Contains("hiveblood", StringComparison.OrdinalIgnoreCase) &&
+                             !text.Contains("ruchen", StringComparison.OrdinalIgnoreCase)))
                         {
                             continue;
                         }
@@ -120,7 +186,7 @@ namespace Hiveblood
                 treeTotal = bestTreeTotal;
             }
 
-            return treeTotal != null || gains.Count > 0;
+            return treeTotal != null || crystals.HasValue || gains.Count > 0;
         }
 
         internal void ResetProcess()

@@ -1,5 +1,5 @@
-ExileCenter 1.27.4
+ExileCenter 1.28.0
 
-- Le Radar mémorise chaque coffre de provisions des Conquérants dans sa zone. Après détection, le trait reste visible quand vous vous éloignez et disparaît lorsque le Radar constate l’ouverture du coffre.
-- Le Radar recherche aussi ces coffres parmi les objets distants signalés par le jeu. La distance de première détection dépend des données disponibles.
-- Les options de visibilité, les couleurs des chemins et les autres types de coffres sont conservés.
+- Hiveblood reconnaît le Sang de Ruchené en français et lit le solde de l’Arbre de la genèse même lorsque le panneau est fermé.
+- Le plugin Hiveblood et Temple d’Atziri affiche les cristaux sur 60 dans toutes les zones. Il conserve la dernière valeur lue pendant les changements de zone. Un tiret indique une valeur encore inconnue.
+- Dans Suivi du butin, les cases « En jeu » permettent d’afficher les deux compteurs, un seul ou aucun. Les valeurs restent visibles dans la fenêtre. La position et le mode inventaire existants sont conservés.

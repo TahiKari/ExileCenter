@@ -7,6 +7,7 @@ namespace Hiveblood
     using System.Numerics;
     using System.Runtime.InteropServices;
     using ExileCenter;
+    using ExileCenter.Localization;
     using ExileCenter.Plugin;
     using ExileCenter.RemoteEnums;
     using ExileCenter.RemoteObjects.UiElement;
@@ -24,6 +25,14 @@ namespace Hiveblood
         private readonly Stopwatch gainSaveDebounce = Stopwatch.StartNew();
         private readonly Stopwatch uiScanTimer = Stopwatch.StartNew();
         private bool pendingTrackerSave;
+        private int? crystals;
+        private string character = string.Empty;
+        private bool hasCurrentTotal;
+
+        private string HivebloodLabel => this.hasCurrentTotal
+            ? $"Hiveblood  {this.Settings.EstimatedAmount:N0}" : "Hiveblood  —";
+        private string CrystalLabel => OverlayLocalization.T("ui.hiveblood.crystals", "Atziri crystals")
+            + "  " + (this.crystals?.ToString() ?? "—") + "/60";
 
         private string lastStatus = string.Empty;
         private Vector2 lastInventoryOverlayPosition;
@@ -46,10 +55,15 @@ namespace Hiveblood
                     this.Settings = new HivebloodSettings();
                 }
             }
+
+            Core.DrawResourceCounters = this.DrawCounterControls;
         }
 
         public override void OnDisable()
         {
+            Core.DrawResourceCounters = null;
+            this.crystals = null;
+            this.hasCurrentTotal = false;
             this.FlushPendingTrackerSave(force: true);
             this.scanner.ResetProcess();
             this.SaveSettings();
@@ -66,6 +80,36 @@ namespace Hiveblood
             File.WriteAllText(this.SettingsPath, JsonConvert.SerializeObject(this.Settings, Formatting.Indented));
         }
 
+        private void DrawCounterControls()
+        {
+            static void ContinueRow(string text, bool checkbox)
+            {
+                var width = ImGui.CalcTextSize(text).X + ImGui.GetStyle().ItemSpacing.X;
+                if (checkbox) width += ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X;
+                if (ImGui.GetItemRectMax().X + width <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X)
+                    ImGui.SameLine();
+            }
+
+            var title = OverlayLocalization.T("ui.hiveblood.ingame", "In game");
+            ContinueRow(title, false);
+            ImGui.TextUnformatted(title);
+            var hive = this.HivebloodLabel;
+            var temple = this.CrystalLabel;
+            ContinueRow(hive, true);
+            bool always = this.Settings.ShowHiveblood && (this.Settings.ShowAlways || !this.Settings.ShowOnlyWithInventory);
+            if (ImGui.Checkbox(hive + "###hiveblood_overlay", ref always))
+            {
+                this.Settings.ShowHiveblood = always;
+                this.Settings.ShowAlways = always;
+                this.Settings.ShowOnlyWithInventory = false;
+                this.QueueTrackerSave(immediate: true);
+            }
+
+            ContinueRow(temple, true);
+            if (ImGui.Checkbox(temple + "###atziri_overlay", ref this.Settings.ShowCrystals))
+                this.QueueTrackerSave(immediate: true);
+        }
+
         public override void DrawSettings()
         {
             
@@ -73,9 +117,16 @@ namespace Hiveblood
                 ("tracking", "Tracking", () =>
                 {
                     ExileCenter.Utils.ImGuiHelper.WrappedText(
-                        ExileCenter.Localization.OverlayLocalization.T("ui.labels.tracks_hiveblood_syncs_from_genesis_tree_breach_popups_visit_the_tree_", "Tracks Hiveblood: syncs from Genesis Tree (+ Breach popups). Visit the tree once to calibrate."));
-                    ImGui.Checkbox(ExileCenter.Localization.OverlayLocalization.Title("ui.labels.only_when_inventory_is_open", "Only when inventory is open", "Only when inventory is open"), ref this.Settings.ShowOnlyWithInventory);
-                    ImGui.Checkbox(ExileCenter.Localization.OverlayLocalization.Title("ui.labels.also_show_when_inventory_is_closed", "Also show when inventory is closed", "Also show when inventory is closed"), ref this.Settings.ShowAlways);
+                        OverlayLocalization.T("ui.labels.tracks_hiveblood_syncs_from_genesis_tree_breach_popups_visit_the_tree_", "Check the counters to show permanently in game."));
+                    this.DrawCounterControls();
+                    bool inventoryOnly = this.Settings.ShowHiveblood && this.Settings.ShowOnlyWithInventory && !this.Settings.ShowAlways;
+                    if (ImGui.Checkbox(OverlayLocalization.T("ui.hiveblood.inventory", "Only show Hiveblood with inventory open"), ref inventoryOnly))
+                    {
+                        this.Settings.ShowHiveblood = true;
+                        this.Settings.ShowOnlyWithInventory = inventoryOnly;
+                        this.Settings.ShowAlways = !inventoryOnly;
+                        this.QueueTrackerSave(immediate: true);
+                    }
                     ImGui.Checkbox(ExileCenter.Localization.OverlayLocalization.Title("ui.labels.warn_near_cap_100_000", "Warn near cap (100,000)", "Warn near cap (100,000)"), ref this.Settings.WarnNearCap);
                     ImGui.SliderInt(ExileCenter.Localization.OverlayLocalization.Title("ui.labels.warn_from_amount", "Warn from amount", "Warn from amount"), ref this.Settings.WarnThreshold, 80_000, 100_000);
                     ImGuiHelper.ToolTip(
@@ -135,6 +186,8 @@ namespace Hiveblood
                     if (ImGui.Button(ExileCenter.Localization.OverlayLocalization.Title("ui.labels.reset_tracker", "Reset tracker", "Reset tracker")))
                     {
                         this.Settings.EstimatedAmount = 0;
+                        this.hasCurrentTotal = false;
+                        this.crystals = null;
                         this.Settings.HasSyncedOnce = false;
                         this.Settings.LastTreeSyncUtc = DateTime.MinValue;
                         this.Settings.SessionGainSinceSync = 0;
@@ -159,12 +212,6 @@ namespace Hiveblood
                 return;
             }
 
-            if (!Core.Process.Foreground &&
-                Process.GetCurrentProcess().MainWindowHandle != GetForegroundWindow())
-            {
-                return;
-            }
-
             var gameUi = Core.States.InGameStateObject.GameUi;
             if (gameUi.Address == IntPtr.Zero)
             {
@@ -182,16 +229,25 @@ namespace Hiveblood
 
             if (this.ShouldScanUi(inventoryOpen, nearCap, positioningDummy))
             {
+                if (Core.States.InGameStateObject.CurrentAreaInstance.Player.TryGetComponent<ExileCenter.RemoteObjects.Components.Player>(out var player)
+                    && !string.IsNullOrEmpty(player.Name) && this.character != player.Name)
+                {
+                    this.character = player.Name;
+                    this.crystals = null;
+                    this.hasCurrentTotal = false;
+                    this.recentGainKeys.Clear();
+                }
                 this.UpdateTracker(gameUi.Address);
             }
 
             this.FlushPendingTrackerSave();
-            if (this.Settings.ShowOnlyWithInventory && !inventoryOpen && !this.Settings.ShowAlways && !nearCap && !positioningDummy)
+            if (!Core.Process.Foreground &&
+                Process.GetCurrentProcess().MainWindowHandle != GetForegroundWindow())
             {
                 return;
             }
 
-            if (!this.ShouldDrawOverlay(inventoryOpen, positioningDummy))
+            if (!this.ShouldDrawOverlay(inventoryOpen, positioningDummy) && !this.Settings.ShowCrystals)
             {
                 return;
             }
@@ -229,15 +285,18 @@ namespace Hiveblood
 
         private void UpdateTracker(IntPtr gameUiRoot)
         {
-            if (!this.scanner.TryScan(gameUiRoot, out var treeTotal, this.scanGainsScratch))
+            if (!this.scanner.TryScan(gameUiRoot, out var treeTotal, out var currentCrystals, this.scanGainsScratch))
             {
                 return;
             }
 
+            this.crystals = currentCrystals ?? this.crystals;
             var changed = false;
             var treeSyncedThisFrame = false;
             if (treeTotal.HasValue)
             {
+                this.hasCurrentTotal = true;
+                this.scanGainsScratch.Clear();
                 var total = Math.Clamp(treeTotal.Value, 0, HivebloodSettings.HivebloodCap);
                 if (this.Settings.EstimatedAmount != total || !this.Settings.HasSyncedOnce)
                 {
@@ -252,6 +311,7 @@ namespace Hiveblood
                 }
             }
 
+            if (!this.hasCurrentTotal) return;
             foreach (var gain in this.scanGainsScratch)
             {
                 var key = $"+{gain}";
@@ -316,10 +376,7 @@ namespace Hiveblood
                 return true;
             }
 
-            if (!this.Settings.HasSyncedOnce && this.Settings.EstimatedAmount <= 0)
-            {
-                return this.Settings.DebugStatusLine;
-            }
+            if (!this.Settings.ShowHiveblood) return false;
 
             if (this.Settings.ShowOnlyWithInventory && !inventoryOpen && !this.Settings.ShowAlways)
             {
@@ -333,6 +390,7 @@ namespace Hiveblood
         }
 
         private bool IsCapWarningActive() =>
+            this.hasCurrentTotal &&
             this.Settings.WarnNearCap &&
             this.Settings.HasSyncedOnce &&
             this.Settings.EstimatedAmount >= this.Settings.WarnThreshold;
@@ -350,16 +408,13 @@ namespace Hiveblood
             var scale = Math.Clamp(this.Settings.OverlayFontScale, 0.75f, 1.6f);
             var fontSize = ImGui.GetFontSize() * scale;
 
-            this.BuildOverlayLines(out var line1, out var line2);
             var pos = this.ResolveOverlayPosition(rightPanel, inventoryOpen);
-            var color = this.ResolveOverlayColor();
-
-            this.DrawOverlayLines(fg, font, fontSize, scale, pos, color, line1, line2);
+            var y = this.DrawCounters(fg, font, fontSize, scale, pos, this.ShouldDrawOverlay(inventoryOpen, false)).Y;
 
             if (this.Settings.DebugStatusLine && !string.IsNullOrEmpty(this.lastStatus))
             {
                 var shadow = ImGui.ColorConvertFloat4ToU32(this.Settings.ShadowColor);
-                var debugPos = pos + new Vector2(0f, 36f);
+                var debugPos = pos + new Vector2(0f, y);
                 this.DrawShadowedText(
                     fg,
                     font,
@@ -378,21 +433,10 @@ namespace Hiveblood
             var scale = Math.Clamp(this.Settings.OverlayFontScale, 0.75f, 1.6f);
             var fontSize = ImGui.GetFontSize() * scale;
 
-            this.BuildOverlayLines(out var line1, out var line2);
             var pos = this.Settings.OverlayScreenPosition;
-            var color = this.ResolveOverlayColor();
-
-            var size1 = ImGui.CalcTextSize(line1);
-            var blockWidth = size1.X;
-            var blockHeight = size1.Y * (scale / Math.Max(ImGui.GetFontSize(), 1f));
-            if (!string.IsNullOrEmpty(line2))
-            {
-                var size2 = ImGui.CalcTextSize(line2);
-                blockWidth = MathF.Max(blockWidth, size2.X);
-                blockHeight += size2.Y * (scale / Math.Max(ImGui.GetFontSize(), 1f)) * 0.9f + 2f;
-            }
-
-            this.DrawOverlayLines(fg, font, fontSize, scale, pos, color, line1, line2);
+            var size = this.DrawCounters(fg, font, fontSize, scale, pos, this.Settings.ShowHiveblood || !this.Settings.ShowCrystals);
+            var blockWidth = size.X;
+            var blockHeight = size.Y;
 
             var outlineMin = pos - new Vector2(4f, 4f);
             var outlineMax = pos + new Vector2(blockWidth, blockHeight) + new Vector2(4f, 4f);
@@ -451,13 +495,8 @@ namespace Hiveblood
         private void BuildOverlayLines(out string line1, out string? line2)
         {
             line2 = null;
-            if (!this.Settings.HasSyncedOnce)
-            {
-                line1 = ExileCenter.Localization.OverlayLocalization.T("ui.hiveblood.visit", "Hiveblood: visit the Genesis Tree");
-                return;
-            }
-
-            line1 = $"Hiveblood: {this.Settings.EstimatedAmount:N0}";
+            line1 = this.HivebloodLabel;
+            if (!this.hasCurrentTotal) return;
             if (this.Settings.ShowSessionGains && this.Settings.SessionGainSinceSync > 0)
             {
                 line2 = ExileCenter.Localization.OverlayLocalization.F("ui.hiveblood.gains", "(+{0:N0} since synchronisation)", this.Settings.SessionGainSinceSync);
@@ -476,27 +515,34 @@ namespace Hiveblood
             return color;
         }
 
-        private void DrawOverlayLines(
+        private Vector2 DrawCounters(
             ImDrawListPtr fg,
             ImFontPtr font,
             float fontSize,
             float scale,
             Vector2 pos,
-            Vector4 color,
-            string line1,
-            string? line2)
+            bool showHiveblood)
         {
-            var textColor = ImGui.ColorConvertFloat4ToU32(color);
+            float width = 0f, y = 0f;
             var shadow = ImGui.ColorConvertFloat4ToU32(this.Settings.ShadowColor);
-            this.DrawShadowedText(fg, font, fontSize, pos, shadow, textColor, line1);
-            if (string.IsNullOrEmpty(line2))
+            void DrawLine(string label, Vector4 color, float factor = 1f)
             {
-                return;
+                this.DrawShadowedText(fg, font, fontSize * factor, pos + new Vector2(0f, y),
+                    shadow, ImGui.ColorConvertFloat4ToU32(color), label);
+                width = MathF.Max(width, ImGui.CalcTextSize(label).X * scale * factor);
+                y += fontSize * factor + 2f;
             }
 
-            var size1 = ImGui.CalcTextSize(line1);
-            var pos2 = pos + new Vector2(0f, size1.Y * (scale / Math.Max(ImGui.GetFontSize(), 1f)) + 2f);
-            this.DrawShadowedText(fg, font, fontSize * 0.9f, pos2, shadow, textColor, line2);
+            if (showHiveblood)
+            {
+                this.BuildOverlayLines(out var line1, out var line2);
+                var color = this.ResolveOverlayColor();
+                DrawLine(line1, color);
+                if (!string.IsNullOrEmpty(line2)) DrawLine(line2, color, 0.9f);
+            }
+            if (this.Settings.ShowCrystals)
+                DrawLine(this.CrystalLabel, new Vector4(1f, 0.8f, 0.38f, 1f));
+            return new Vector2(width, y);
         }
 
         private void EnsurePositionDummySeeded(UiElementBase rightPanel, bool inventoryOpen)
