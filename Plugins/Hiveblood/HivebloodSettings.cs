@@ -1,6 +1,7 @@
 namespace Hiveblood
 {
     using System;
+    using System.Collections.Generic;
     using System.Numerics;
     using ExileCenter.Plugin;
 
@@ -18,6 +19,16 @@ namespace Hiveblood
 
     public sealed class HivebloodSettings : IPSettings
     {
+        public sealed class Balances
+        {
+            public long? Hiveblood;
+            public int? Crystals;
+            public DateTime LastTreeSyncUtc;
+            public long SessionGainSinceSync;
+        }
+
+        public Dictionary<string, Balances> ByCharacter = new(StringComparer.Ordinal);
+
         public const long HivebloodCap = 100_000;
 
         public bool ShowOnlyWithInventory = true;

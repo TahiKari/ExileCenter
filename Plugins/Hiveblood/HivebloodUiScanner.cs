@@ -91,21 +91,26 @@ namespace Hiveblood
             IntPtr gameUiRoot,
             out long? treeTotal,
             out int? crystals,
+            out bool treeVisible,
+            out bool templeVisible,
             List<long> gains)
         {
             treeTotal = null;
             crystals = null;
+            treeVisible = templeVisible = false;
             gains.Clear();
             if (!this.EnsureProcess() || gameUiRoot == IntPtr.Zero)
             {
                 return false;
             }
 
-            // These counters are populated even outside the temple and with the tree closed.
+            // Closed panels can contain placeholder zeros until the first visit after login.
             var temple = this.FindPanel(gameUiRoot, ref this.templeIndex, true);
             var launch = this.Child(temple, 8);
             crystals = ParseCrystals(this.Label(this.Child(this.Child(launch, 1), 0)));
             var tree = this.FindPanel(gameUiRoot, ref this.treeIndex, false);
+            treeVisible = tree != IntPtr.Zero && this.IsUiElementVisible(tree);
+            templeVisible = temple != IntPtr.Zero && this.IsUiElementVisible(temple);
             var flow = this.Child(this.Child(tree, 5), 0);
             var match = TreeTotalPattern.Match(this.Label(this.Child(this.Child(flow, 0), 0)));
             if (match.Success && TryParseAmount(match.Groups[1].Value, out var amount) && amount <= HivebloodSettings.HivebloodCap)

@@ -28,11 +28,13 @@ namespace Hiveblood
         private int? crystals;
         private string character = string.Empty;
         private bool hasCurrentTotal;
+        private bool savedHiveblood;
+        private bool savedCrystals;
 
         private string HivebloodLabel => this.hasCurrentTotal
-            ? $"Hiveblood  {this.Settings.EstimatedAmount:N0}" : "Hiveblood  —";
+            ? $"Hiveblood  {(this.savedHiveblood ? "~" : "")}{this.Settings.EstimatedAmount:N0}" : "Hiveblood  —";
         private string CrystalLabel => OverlayLocalization.T("ui.hiveblood.crystals", "Atziri crystals")
-            + "  " + (this.crystals?.ToString() ?? "—") + "/60";
+            + "  " + (this.savedCrystals ? "~" : "") + (this.crystals?.ToString() ?? "—") + "/60";
 
         private string lastStatus = string.Empty;
         private Vector2 lastInventoryOverlayPosition;
@@ -56,12 +58,15 @@ namespace Hiveblood
                 }
             }
 
+            this.Settings.ByCharacter ??= new(StringComparer.Ordinal);
             Core.DrawResourceCounters = this.DrawCounterControls;
         }
 
         public override void OnDisable()
         {
             Core.DrawResourceCounters = null;
+            this.character = string.Empty;
+            this.savedHiveblood = this.savedCrystals = false;
             this.crystals = null;
             this.hasCurrentTotal = false;
             this.FlushPendingTrackerSave(force: true);
@@ -185,6 +190,8 @@ namespace Hiveblood
                     
                     if (ImGui.Button(ExileCenter.Localization.OverlayLocalization.Title("ui.labels.reset_tracker", "Reset tracker", "Reset tracker")))
                     {
+                        this.Settings.ByCharacter.Remove(this.character);
+                        this.savedHiveblood = this.savedCrystals = false;
                         this.Settings.EstimatedAmount = 0;
                         this.hasCurrentTotal = false;
                         this.crystals = null;
@@ -230,14 +237,11 @@ namespace Hiveblood
             if (this.ShouldScanUi(inventoryOpen, nearCap, positioningDummy))
             {
                 if (Core.States.InGameStateObject.CurrentAreaInstance.Player.TryGetComponent<ExileCenter.RemoteObjects.Components.Player>(out var player)
-                    && !string.IsNullOrEmpty(player.Name) && this.character != player.Name)
+                    && !string.IsNullOrWhiteSpace(player.Name))
                 {
-                    this.character = player.Name;
-                    this.crystals = null;
-                    this.hasCurrentTotal = false;
-                    this.recentGainKeys.Clear();
+                    this.SelectCharacter(player.Name);
+                    this.UpdateTracker(gameUi.Address);
                 }
-                this.UpdateTracker(gameUi.Address);
             }
 
             this.FlushPendingTrackerSave();
@@ -283,15 +287,39 @@ namespace Hiveblood
             return true;
         }
 
+        private void SelectCharacter(string name)
+        {
+            if (this.character == name) return;
+            this.character = name;
+            this.Settings.ByCharacter.TryGetValue(name, out var saved);
+            this.savedHiveblood = this.hasCurrentTotal = saved?.Hiveblood is >= 0 and <= HivebloodSettings.HivebloodCap;
+            this.Settings.HasSyncedOnce = this.hasCurrentTotal;
+            this.Settings.EstimatedAmount = this.hasCurrentTotal ? saved!.Hiveblood!.Value : 0;
+            this.Settings.LastTreeSyncUtc = saved?.LastTreeSyncUtc ?? DateTime.MinValue;
+            this.Settings.SessionGainSinceSync = saved?.SessionGainSinceSync ?? 0;
+            this.crystals = saved?.Crystals is >= 0 and <= 60 ? saved.Crystals : null;
+            this.savedCrystals = this.crystals.HasValue;
+            this.recentGainKeys.Clear();
+            this.lastStatus = string.Empty;
+        }
+
         private void UpdateTracker(IntPtr gameUiRoot)
         {
-            if (!this.scanner.TryScan(gameUiRoot, out var treeTotal, out var currentCrystals, this.scanGainsScratch))
-            {
-                return;
-            }
+            this.scanner.TryScan(gameUiRoot, out var treeTotal, out var currentCrystals,
+                out var treeVisible, out var templeVisible, this.scanGainsScratch);
+            this.ApplyBalances(treeTotal, currentCrystals, treeVisible, templeVisible);
+        }
 
+        private void ApplyBalances(long? treeTotal, int? currentCrystals, bool treeVisible, bool templeVisible)
+        {
+            if (this.character.Length == 0) return;
+            if (treeTotal == 0 && !treeVisible) treeTotal = null;
+            if (currentCrystals == 0 && !templeVisible) currentCrystals = null;
+            this.savedHiveblood = !treeTotal.HasValue && this.hasCurrentTotal;
+            this.savedCrystals = !currentCrystals.HasValue && this.crystals.HasValue;
+            var crystalChanged = currentCrystals.HasValue && currentCrystals != this.crystals;
             this.crystals = currentCrystals ?? this.crystals;
-            var changed = false;
+            var changed = crystalChanged;
             var treeSyncedThisFrame = false;
             if (treeTotal.HasValue)
             {
@@ -311,7 +339,7 @@ namespace Hiveblood
                 }
             }
 
-            if (!this.hasCurrentTotal) return;
+            if (!this.hasCurrentTotal) this.scanGainsScratch.Clear();
             foreach (var gain in this.scanGainsScratch)
             {
                 var key = $"+{gain}";
@@ -339,7 +367,14 @@ namespace Hiveblood
 
             if (changed)
             {
-                this.QueueTrackerSave(immediate: treeSyncedThisFrame);
+                this.Settings.ByCharacter[this.character] = new HivebloodSettings.Balances
+                {
+                    Hiveblood = this.hasCurrentTotal ? this.Settings.EstimatedAmount : null,
+                    Crystals = this.crystals,
+                    LastTreeSyncUtc = this.Settings.LastTreeSyncUtc,
+                    SessionGainSinceSync = this.Settings.SessionGainSinceSync,
+                };
+                this.QueueTrackerSave(immediate: treeSyncedThisFrame || crystalChanged);
             }
         }
 
