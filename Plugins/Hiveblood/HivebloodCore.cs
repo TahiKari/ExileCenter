@@ -59,6 +59,10 @@ namespace Hiveblood
             }
 
             this.Settings.ByCharacter ??= new(StringComparer.Ordinal);
+            // LootTracker can draw before the first in-game frame. Never guess between profiles.
+            if (this.Settings.ByCharacter.Count == 1)
+                this.SelectCharacter(this.Settings.ByCharacter.Keys.First());
+
             Core.DrawResourceCounters = this.DrawCounterControls;
         }
 
@@ -219,7 +223,13 @@ namespace Hiveblood
                 return;
             }
 
-            var gameUi = Core.States.InGameStateObject.GameUi;
+            var game = Core.States.InGameStateObject;
+            var gameUi = game.GameUi;
+            // Restore the active profile independently of the two panel addresses and scan timer.
+            if (!game.CurrentAreaInstance.Player.TryGetComponent<ExileCenter.RemoteObjects.Components.Player>(out var player)
+                || string.IsNullOrWhiteSpace(player.Name))
+                return;
+            this.SelectCharacter(player.Name);
             if (gameUi.Address == IntPtr.Zero)
             {
                 return;
@@ -236,12 +246,7 @@ namespace Hiveblood
 
             if (this.ShouldScanUi(inventoryOpen, nearCap, positioningDummy))
             {
-                if (Core.States.InGameStateObject.CurrentAreaInstance.Player.TryGetComponent<ExileCenter.RemoteObjects.Components.Player>(out var player)
-                    && !string.IsNullOrWhiteSpace(player.Name))
-                {
-                    this.SelectCharacter(player.Name);
-                    this.UpdateTracker(gameUi.Address);
-                }
+                this.UpdateTracker(gameUi.Address);
             }
 
             this.FlushPendingTrackerSave();
@@ -306,7 +311,7 @@ namespace Hiveblood
         private void UpdateTracker(IntPtr gameUiRoot)
         {
             this.scanner.TryScan(gameUiRoot, out var treeTotal, out var currentCrystals,
-                out var treeVisible, out var templeVisible, this.scanGainsScratch);
+                out var treeVisible, out var templeVisible, this.scanGainsScratch, this.hasCurrentTotal);
             this.ApplyBalances(treeTotal, currentCrystals, treeVisible, templeVisible);
         }
 
@@ -347,6 +352,7 @@ namespace Hiveblood
                 if (this.recentGainKeys.TryGetValue(key, out var seen) &&
                     (now - seen).TotalSeconds < GainDedupSeconds)
                 {
+                    this.recentGainKeys[key] = now;
                     continue;
                 }
 

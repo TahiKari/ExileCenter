@@ -40,6 +40,7 @@ namespace Hiveblood
         private int handlePid;
         private int treeIndex = 22;
         private int templeIndex = 68;
+        private long lastBreachUntil;
 
         private IntPtr Child(IntPtr node, int index)
         {
@@ -93,7 +94,8 @@ namespace Hiveblood
             out int? crystals,
             out bool treeVisible,
             out bool templeVisible,
-            List<long> gains)
+            List<long> gains,
+            bool hasSavedTotal)
         {
             treeTotal = null;
             crystals = null;
@@ -115,8 +117,15 @@ namespace Hiveblood
             var match = TreeTotalPattern.Match(this.Label(this.Child(this.Child(flow, 0), 0)));
             if (match.Success && TryParseAmount(match.Groups[1].Value, out var amount) && amount <= HivebloodSettings.HivebloodCap)
             {
-                treeTotal = amount;
-                return true; // Don't add popups to an authoritative balance.
+                if (amount > 0 || treeVisible)
+                {
+                    treeTotal = amount;
+                    return true; // Don't add popups to an authoritative balance.
+                }
+
+                // A hidden zero after login is not a balance. Keep tracking visible Breach gains
+                // against the saved total, but never treat a gain as an initial balance.
+                if (!hasSavedTotal || !this.HasRecentBreach()) return crystals.HasValue;
             }
 
             this.queue.Clear();
@@ -194,8 +203,29 @@ namespace Hiveblood
             return treeTotal != null || crystals.HasValue || gains.Count > 0;
         }
 
+        private bool HasRecentBreach()
+        {
+            // Only search the visible UI for gain messages during a Breach and just after it.
+            var game = ExileCenter.Core.States.InGameStateObject;
+            var area = game.CurrentWorldInstance.AreaDetails;
+            if (area.IsTown || area.IsHideout) return false;
+            long now = Environment.TickCount64;
+            if (now < this.lastBreachUntil) return true;
+            foreach (var entry in game.CurrentAreaInstance.AwakeEntities)
+            {
+                var path = entry.Value.Path;
+                if (string.IsNullOrEmpty(path) || path.Contains("/StashSkins/", StringComparison.OrdinalIgnoreCase)
+                    || (!path.Contains("Breach", StringComparison.OrdinalIgnoreCase)
+                    && !path.Contains("Brequel", StringComparison.OrdinalIgnoreCase))) continue;
+                this.lastBreachUntil = now + 5000;
+                return true;
+            }
+            return false;
+        }
+
         internal void ResetProcess()
         {
+            this.lastBreachUntil = 0;
             if (this.processHandle != IntPtr.Zero)
             {
                 CloseHandle(this.processHandle);
@@ -224,7 +254,7 @@ namespace Hiveblood
             for (int i = 0; i < childCount; i++)
             {
                 var child = this.ReadPtr(first + (nint)(i * 8));
-                if (child == IntPtr.Zero)
+                if (child == IntPtr.Zero || !this.IsUiElementVisible(child))
                 {
                     continue;
                 }

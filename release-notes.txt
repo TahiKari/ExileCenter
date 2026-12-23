@@ -1,5 +1,6 @@
-ExileCenter 1.28.1
+ExileCenter 1.28.2
 
-- Hiveblood et les cristaux du Temple d’Atziri sont maintenant enregistrés par personnage. Les soldes reviennent après une reconnexion ou un redémarrage d’ExileCenter.
-- Un zéro provenant d’un panneau fermé ne remplace plus le dernier solde connu. Un zéro lu sur le panneau ouvert est enregistré.
-- Dans le jeu et dans Suivi du butin, ~ indique une valeur mémorisée et — une valeur inconnue. Si la version précédente a perdu le solde, une première visite à l’Arbre de la genèse ou au Temple peut être nécessaire.
+- Le suivi du butin affiche les soldes mémorisés dès le chargement du plugin lorsqu’un seul personnage est enregistré. Avec plusieurs personnages, il attend l’identification du personnage actif.
+- L’affichage des soldes enregistrés ne dépend plus du chargement des panneaux de l’Arbre de la genèse et du Temple d’Atziri.
+- Quand l’arbre fermé renvoie un zéro provisoire, les notifications de gain de Brèche peuvent actualiser le dernier solde Hiveblood connu.
+- ~ indique une valeur mémorisée ou estimée. Un tiret indique qu’aucun solde n’a encore été obtenu. Une première visite à l’arbre ou au portail peut être nécessaire pour initialiser chaque compteur.
