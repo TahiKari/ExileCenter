@@ -3961,6 +3961,26 @@ namespace RunecraftHelper
             return now >= this.expInitialReadyUtc;
         }
 
+        private static bool BeginExpeditionPlanner(string title)
+        {
+            ImGui.SetNextWindowSize(new Vector2(340f, 0f), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowCollapsed(true, ImGuiCond.Once);
+            if (!ExileCenter.Ui.ImGuiTheme.BeginWindow(title)) return false;
+
+            // The ornate frame covers the native title bar. Keep its collapse button and hit area.
+            var origin = ImGui.GetWindowPos();
+            float font = ImGui.GetFontSize();
+            var center = origin + new Vector2(ImGui.GetStyle().FramePadding.X + font / 2, ImGui.GetFrameHeight() / 2);
+            var draw = ImGui.GetWindowDrawList();
+            draw.PushClipRect(origin, origin + ImGui.GetWindowSize(), false);
+            draw.AddCircleFilled(center, font * .62f, ImGui.GetColorU32(new Vector4(.05f, .04f, .03f, 1f)));
+            draw.AddCircle(center, font * .62f, ImGui.GetColorU32(ExileCenter.Ui.ImGuiTheme.Accent));
+            draw.AddTriangleFilled(center + new Vector2(-.34f, -.2f) * font, center + new Vector2(.34f, -.2f) * font,
+                center + new Vector2(0, .32f) * font, ImGui.GetColorU32(ImGuiCol.Text));
+            draw.PopClipRect();
+            return true;
+        }
+
         private void DrawExpeditionPlannerWindow()
         {
             if (this.expDetonatorActivated) return;
@@ -3974,12 +3994,10 @@ namespace RunecraftHelper
                 this.DrawOnActiveMap(this.DrawExpeditionRoute);
             this.DrawExpeditionNextPointWorld();
 
-            ImGui.SetNextWindowSize(new Vector2(340f, 0f), ImGuiCond.FirstUseEver);
-            ImGui.SetNextWindowCollapsed(false, ImGuiCond.Once);
             string title = this.Loc.Title("exp.planner_title", "Expedition Planner", "RunecraftExpeditionPlanner");
             if (!this.expHasDetonator)
             {
-                if (ExileCenter.Ui.ImGuiTheme.BeginWindow(title))
+                if (BeginExpeditionPlanner(title))
                 {
                     ImGui.PushTextWrapPos(0f);
                     ImGui.TextUnformatted(this.L("exp.wait_start", "Waiting for the Expedition detonator. Move closer to it."));
@@ -4008,7 +4026,7 @@ namespace RunecraftHelper
                 this.LaunchRouteCompute(routeFp);
             }
 
-            if (!ExileCenter.Ui.ImGuiTheme.BeginWindow(title))
+            if (!BeginExpeditionPlanner(title))
             {
                 ImGui.End();
                 return;

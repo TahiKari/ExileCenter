@@ -1,6 +1,5 @@
-ExileCenter 1.28.2
+ExileCenter 1.28.3
 
-- Le suivi du butin affiche les soldes mémorisés dès le chargement du plugin lorsqu’un seul personnage est enregistré. Avec plusieurs personnages, il attend l’identification du personnage actif.
-- L’affichage des soldes enregistrés ne dépend plus du chargement des panneaux de l’Arbre de la genèse et du Temple d’Atziri.
-- Quand l’arbre fermé renvoie un zéro provisoire, les notifications de gain de Brèche peuvent actualiser le dernier solde Hiveblood connu.
-- ~ indique une valeur mémorisée ou estimée. Un tiret indique qu’aucun solde n’a encore été obtenu. Une première visite à l’arbre ou au portail peut être nécessaire pour initialiser chaque compteur.
+- Le Planificateur d’Expédition démarre replié à chaque lancement, même si sa fenêtre était ouverte à la fermeture d’ExileCenter.
+- La flèche en haut à gauche reste visible sur le cadre du panneau ouvert. Cliquez dessus pour retrouver la barre compacte, avec ou sans détonateur détecté.
+- La position, les dimensions enregistrées et le raccourci de calcul d’itinéraire sont conservés.
