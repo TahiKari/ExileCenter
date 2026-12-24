@@ -28,6 +28,8 @@ namespace AutoHotKeyTrigger.ProfileManager.DynamicConditions
         [JsonProperty] private string conditionSource;
         [JsonProperty] private IComponent? component;
 
+        internal bool IsPlainCondition(string source) => this.component == null && this.conditionSource == source;
+
         private string? lastException;
         private Func<DynamicConditionState, bool>? func;
         private ulong exceptionCounter;

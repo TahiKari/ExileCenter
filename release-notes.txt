@@ -1,5 +1,4 @@
-ExileCenter 1.28.4
+ExileCenter 1.28.5
 
-- Le Radar actualise les noms et les trajets de quête quand l’identifiant de la zone arrive après le chargement du terrain.
-- Si l’identifiant manque ou reste celui d’une zone de campagne précédente, le Radar peut retrouver la zone grâce à au moins deux repères de terrain concordants. Il ignore les correspondances ambiguës.
-- Les outils de Renly sont reconnus dans les deux variantes de la forge du village d’Ogham. Les libellés personnalisés et les préférences d’affichage sont conservés.
+- Lorsqu’AutoPot gère la vie, la règle LifeFlask d’origine du profil de départ d’AutoHotKeyTrigger cesse d’envoyer la touche 1. AutoPot applique la touche, le seuil de vie et le délai choisis.
+- La règle d’origine reprend son fonctionnement si AutoPot ne gère plus la vie. Les profils personnalisés, les règles modifiées et les réglages de mana sont conservés.

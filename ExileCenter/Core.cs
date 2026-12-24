@@ -70,6 +70,9 @@ namespace ExileCenter
         /// <summary>Optional Hiveblood controls shared with the loot tracker window.</summary>
         public static Action? DrawResourceCounters { get; set; }
 
+        /// <summary>Lets the default hotkey profile defer life flasks to the active AutoPot plugin.</summary>
+        public static Func<bool>? AutoPotHandlesLife { get; set; }
+
         /// <summary>
         ///     Gets the cache for all the GGPK data with value type string.
         /// </summary>

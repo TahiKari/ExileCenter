@@ -24,6 +24,11 @@ namespace AutoHotKeyTrigger.ProfileManager
     /// </summary>
     public class Rule
     {
+        private const string DefaultLifeCondition = "PlayerVitals.HP.Percent <= 80 && Flasks.Flask1.IsUsable && !Flasks.Flask1.Active";
+
+        internal bool IsDefaultLifeFlask => this.Name == "LifeFlask" && this.Key == VK.KEY_1 &&
+            this.delayBetweenRuns == 0 && this.conditions.Count == 1 && this.conditions[0].IsPlainCondition(DefaultLifeCondition);
+
         private int conditionToModify = -1;
         private int conditionIndexToSwap = -1;
         private static bool expand = false;
@@ -87,7 +92,7 @@ namespace AutoHotKeyTrigger.ProfileManager
             rules[0] = new("LifeFlask");
             rules[0].Enabled = true;
             rules[0].Key = VK.KEY_1;
-            rules[0].conditions.Add(new DynamicCondition($"PlayerVitals.HP.Percent <= 80 && Flasks.Flask1.IsUsable && !Flasks.Flask1.Active"));
+            rules[0].conditions.Add(new DynamicCondition(DefaultLifeCondition));
 
             rules[1] = new($"ManaFlask");
             rules[1].Enabled = true;

@@ -28,6 +28,7 @@ namespace AutoHotKeyTrigger
     /// </summary>
     public sealed class AutoHotKeyTriggerCore : PCore<AutoHotKeyTriggerSettings>
     {
+        private const string DefaultProfileName = "LeagueStartDefaultProfile";
         private readonly List<(string name, Profile value)> clonesToAdd = new();
         private readonly Vector4 impTextColor = new(255, 255, 0, 255);
         private readonly Vector2 size = new(624, 380);
@@ -263,9 +264,14 @@ namespace AutoHotKeyTrigger
 
             foreach (var rule in this.Settings.Profiles[this.Settings.CurrentProfile].Rules)
             {
+                if (this.ShouldDeferToAutoPot(rule)) continue;
                 rule.Execute(this.DebugLog);
             }
         }
+
+        private bool ShouldDeferToAutoPot(Rule rule) =>
+            this.Settings.CurrentProfile == DefaultProfileName && rule.IsDefaultLifeFlask &&
+            Core.AutoPotHandlesLife?.Invoke() == true;
 
         /// <summary>
         ///     Discovery helper: once per second, scans nearby Unique/boss monsters and logs any
@@ -509,8 +515,8 @@ namespace AutoHotKeyTrigger
                 profile.Rules.Add(rule);
             }
 
-            this.Settings.Profiles["LeagueStartDefaultProfile"] = profile;
-            this.Settings.CurrentProfile = "LeagueStartDefaultProfile";
+            this.Settings.Profiles[DefaultProfileName] = profile;
+            this.Settings.CurrentProfile = DefaultProfileName;
             this.Settings.Profiles["ProfileMidGame"] = new();
             this.Settings.Profiles["ProfileEndGame"] = new();
         }
