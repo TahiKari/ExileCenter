@@ -45,6 +45,7 @@ namespace ExileCenter
             : base(windowTitle, true, 3840, 2160)
         {
             CoroutineHandler.Start(this.UpdateOverlayBounds(), priority: int.MaxValue);
+            CoroutineHandler.Start(this.RecoverOverlayAfterAreaChange());
             SettingsWindow.InitializeCoroutines();
             PerformanceStats.InitializeCoroutines();
             DataVisualization.InitializeCoroutines();
@@ -127,6 +128,16 @@ namespace ExileCenter
             }
         }
 
+        private IEnumerator<Wait> RecoverOverlayAfterAreaChange()
+        {
+            while (true)
+            {
+                yield return new Wait(RemoteEvents.AreaChanged);
+                // A short loading screen can cover the overlay without changing focus.
+                this.overlayRecoveryPending = true;
+            }
+        }
+
         // Repair only our own native presentation, never game input or ImGui layout.
         private void MaintainOverlayVisibility()
         {
@@ -138,10 +149,10 @@ namespace ExileCenter
                 bool idle = GetLastInputInfo(ref input) && OverlayInputIsIdle((uint)Environment.TickCount64, input.Time);
                 var game = Core.Process.Information?.MainWindowHandle ?? IntPtr.Zero;
                 bool foreground = game != IntPtr.Zero && GetForegroundWindow() == game;
-                if (!this.ObserveOverlayActivity(now, foreground, idle)) return;
                 var handle = this.window.Handle;
+                long style = foreground && !idle ? GetWindowLongPtr(handle, -20).ToInt64() : 0; // GWL_EXSTYLE
+                if (!this.ObserveOverlayActivity(now, foreground, idle, style)) return;
                 if (!IsWindowVisible(handle) || IsIconic(handle)) { this.overlayRecoveryPending = true; return; }
-                long style = GetWindowLongPtr(handle, -20).ToInt64(); // GWL_EXSTYLE
                 if (!RefreshOverlayPresentation(style, value => SetOverlayStyle(handle, value),
                     () => SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x233))) // TOPMOST; no move, resize, activation or owner change.
                     this.overlayRecoveryPending = true;
@@ -154,9 +165,11 @@ namespace ExileCenter
             }
         }
 
-        private bool ObserveOverlayActivity(long now, bool foreground, bool idle)
+        private bool ObserveOverlayActivity(long now, bool foreground, bool idle, long style)
         {
             if (now < this.overlayNextCheck) return false;
+            const long topmost = 0x8;
+            if (style != 0 && (style & topmost) == 0) this.overlayRecoveryPending = true;
             if (this.overlayNextCheck != 0 && (this.overlayWasIdle && !idle ||
                 !this.overlayWasForeground && foreground || now - this.overlayLastCheck >= 5000))
                 this.overlayRecoveryPending = true;

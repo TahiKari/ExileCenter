@@ -1,4 +1,4 @@
-ExileCenter 1.28.5
+ExileCenter 1.28.6
 
-- Lorsqu’AutoPot gère la vie, la règle LifeFlask d’origine du profil de départ d’AutoHotKeyTrigger cesse d’envoyer la touche 1. AutoPot applique la touche, le seuil de vie et le délai choisis.
-- La règle d’origine reprend son fonctionnement si AutoPot ne gère plus la vie. Les profils personnalisés, les règles modifiées et les réglages de mana sont conservés.
+- Après chaque chargement de zone, ExileCenter rétablit la superposition pour le Radar et les autres plugins, même lorsque PoE 2 conserve le focus. Cela couvre les actes, les interludes, les cartes de fin de jeu et les retours par portail.
+- Si la fenêtre perd son statut « toujours au premier plan », ExileCenter le rétablit pendant le jeu actif. Les réglages de visibilité, les positions et les raccourcis sont conservés.

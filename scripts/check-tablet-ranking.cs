@@ -477,7 +477,7 @@ internal static class TabletRankingCheck
         Check(!Idle(59999,0)&&Idle(60000,0),"Native inactivity reaches its threshold at sixty seconds");
         Check(!Idle(1000,1001),"A future last-input timestamp cannot trigger a spurious idle recovery");
         Check(Idle(60000,uint.MaxValue-1000)&&!Idle(1000,uint.MaxValue-1000),"The Windows 32-bit tick rollover preserves idle detection");
-        bool Observe(object overlay,long time,bool foreground,bool idle)=>(bool)observe.Invoke(overlay,new object[]{time,foreground,idle});
+        bool Observe(object overlay,long time,bool foreground,bool idle,long style=0x80038)=>(bool)observe.Invoke(overlay,new object[]{time,foreground,idle,style});
         var overlay=NewOverlay();
         Check(!Observe(overlay,1000,true,false),"Normal startup does not reset the native overlay surface");
         for(long time=2000;time<=62000;time+=1000)Check(!Observe(overlay,time,true,true),"Remaining AFK does not repeatedly refresh the surface: "+time);
@@ -493,6 +493,20 @@ internal static class TabletRankingCheck
         var waiting=NewOverlay();Observe(waiting,1000,true,true);
         Check(!Observe(waiting,11000,false,true)&&!Observe(waiting,12000,true,true),"A wake-up while still idle waits for actual activity");
         Check(Observe(waiting,13000,true,false),"Activity completes the deferred wake-up recovery");
+        var areaOverlay=NewOverlay();
+        var areas=Coroutine.CoroutineHandler.Start((IEnumerator<Coroutine.Wait>)typeof(ExileCenter.GameOverlay)
+            .GetMethod("RecoverOverlayAfterAreaChange",flags).Invoke(areaOverlay,null));
+        void LoadArea()=>Coroutine.CoroutineHandler.RaiseEvent(ExileCenter.CoroutineEvents.RemoteEvents.AreaChanged);
+        Check(!Observe(areaOverlay,1000,true,false),"Registering for area changes leaves startup alone");
+        LoadArea(); LoadArea();
+        Check(!Observe(areaOverlay,1500,true,false)&&Observe(areaOverlay,2000,true,false)&&!Observe(areaOverlay,3000,true,false),
+            "A fast area transition with duplicate events and uninterrupted focus refreshes once");
+        LoadArea();
+        Check(!Observe(areaOverlay,4000,false,false)&&!Observe(areaOverlay,5000,true,true)&&
+            Observe(areaOverlay,6000,true,false)&&!Observe(areaOverlay,7000,true,false),"An area load in the background waits for active play");
+        areas.Cancel();
+        Check(Observe(areaOverlay,8000,true,false,0x80030)&&!Observe(areaOverlay,9000,true,false),
+            "Loss of topmost status with uninterrupted focus triggers recovery until restored");
         var refresh=typeof(ExileCenter.GameOverlay).GetMethod("RefreshOverlayPresentation",flags);
         var styles=new List<long>();int restacks=0;
         bool Refresh(long style,Func<long,bool> setter=null,Func<bool> restack=null)=>(bool)refresh.Invoke(null,new object[]{style,
