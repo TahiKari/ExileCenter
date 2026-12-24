@@ -60,6 +60,7 @@ namespace Radar
         private string observedAreaHash = string.Empty;
 
         private string currentAreaName = string.Empty;
+        private string? terrainPoiArea;
         private string tmpTileName = string.Empty;
         private string tmpDisplayName = string.Empty;
         private int tmpTgtSelectionCounter = 0;
@@ -644,6 +645,41 @@ namespace Radar
             }
         }
 
+        private Dictionary<string, string>? AreaPois(AreaInstance area)
+        {
+            var targets = this.Settings.ImportantTgts;
+            var tiles = area.TgtTilesLocations;
+            if (tiles.Count == 0) return null;
+            if (this.terrainPoiArea == null)
+            {
+                this.terrainPoiArea = this.currentAreaName;
+                // The world row may still describe the previous zone. Only use a unique
+                // campaign match backed by at least two distinct terrain markers.
+                if ((this.currentAreaName.Length == 0 || IsCampaign(this.currentAreaName)) &&
+                    (!targets.TryGetValue(this.currentAreaName, out var current) || !current.Keys.Any(tiles.ContainsKey)))
+                {
+                    var matches = targets.Where(p => IsCampaign(p.Key) &&
+                        p.Value.Keys.Where(tiles.ContainsKey).Take(2).Count() == 2).Take(2).ToArray();
+                    if (matches.Length == 1) this.terrainPoiArea = matches[0].Key;
+                }
+            }
+
+            return targets.GetValueOrDefault(this.terrainPoiArea);
+
+            static bool IsCampaign(string id) =>
+                id.Length >= 4 && (id[0] == 'G' || id[0] == 'P') && char.IsDigit(id[1]) && id[2] == '_';
+        }
+
+        private static bool TryGetPoiLocations(AreaInstance area, Dictionary<string, string> targets,
+            string key, out List<Vector2> locations)
+        {
+            if (area.TgtTilesLocations.TryGetValue(key, out locations!)) return true;
+            // Both layouts of Renly's workshop occur in Ogham Village. Keep custom labels.
+            const string workshop = "Metadata/Terrain/Woods/Village/Blacksmith.tdtx:7-y:9";
+            return key == "Metadata/Terrain/Woods/Village/Blacksmith_Large.tdtx:7-y:9" &&
+                !targets.ContainsKey(workshop) && area.TgtTilesLocations.TryGetValue(workshop, out locations!);
+        }
+
         private void DrawTgtFiles(
             Vector2 mapCenter,
             Vector2 trackingPos,
@@ -725,11 +761,11 @@ namespace Radar
             }
             else if (this.Settings.ShowImportantPOI)
             {
-                if (this.Settings.ImportantTgts.TryGetValue(this.currentAreaName, out var importantTgtsOfCurrentArea))
+                if (this.AreaPois(currentAreaInstance) is { } importantTgtsOfCurrentArea)
                 {
                     foreach (var tile in importantTgtsOfCurrentArea)
                     {
-                        if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations))
+                        if (TryGetPoiLocations(currentAreaInstance, importantTgtsOfCurrentArea, tile.Key, out var locations))
                         {
                             var strSize = this.GetTextHalfSize(tile.Value);
                             for (var i = 0; i < locations.Count; i++)
@@ -744,7 +780,7 @@ namespace Radar
                 {
                     foreach (var tile in importantTgtsOfAllAreas)
                     {
-                        if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations))
+                        if (TryGetPoiLocations(currentAreaInstance, importantTgtsOfAllAreas, tile.Key, out var locations))
                         {
                             var strSize = this.GetTextHalfSize(tile.Value);
                             for (var i = 0; i < locations.Count; i++)
@@ -826,7 +862,7 @@ namespace Radar
             {
                 foreach (var tile in tileDict)
                 {
-                    if (currentAreaInstance.TgtTilesLocations.TryGetValue(tile.Key, out var locations))
+                    if (TryGetPoiLocations(currentAreaInstance, tileDict, tile.Key, out var locations))
                     {
                         for (var i = 0; i < locations.Count; i++)
                         {
@@ -838,7 +874,7 @@ namespace Radar
                 }
             }
 
-            if (this.Settings.ImportantTgts.TryGetValue(this.currentAreaName, out var importantTgtsOfCurrentArea))
+            if (this.AreaPois(currentAreaInstance) is { } importantTgtsOfCurrentArea)
             {
                 CollectFrom(importantTgtsOfCurrentArea, "area");
             }
@@ -2436,10 +2472,17 @@ namespace Radar
         private void RefreshAreaIfIdentityChanged()
         {
             var instance = Core.States.InGameStateObject.CurrentAreaInstance;
-            if (instance.Address == IntPtr.Zero ||
-                (instance.Address == this.observedAreaInstanceAddress &&
-                 instance.AreaHash == this.observedAreaHash))
+            if (instance.Address == IntPtr.Zero) return;
+            if (instance.Address == this.observedAreaInstanceAddress && instance.AreaHash == this.observedAreaHash)
             {
+                // The world ID can arrive after the instance and its terrain have loaded.
+                var id = Core.States.InGameStateObject.CurrentWorldInstance.AreaDetails.Id;
+                if (!string.IsNullOrEmpty(id) && this.currentAreaName != id)
+                {
+                    this.currentAreaName = id;
+                    this.terrainPoiArea = null;
+                    this.nextPoiRecomputeTime = 0;
+                }
                 return;
             }
 
@@ -2811,6 +2854,7 @@ namespace Radar
             this.tileIconPathSnapshot.Clear();
             this.RemoveMapTexture();
             this.currentAreaName = string.Empty;
+            this.terrainPoiArea = null;
             this.observedAreaInstanceAddress = IntPtr.Zero;
             this.observedAreaHash = string.Empty;
         }

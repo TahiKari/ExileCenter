@@ -1,5 +1,5 @@
-ExileCenter 1.28.3
+ExileCenter 1.28.4
 
-- Le Planificateur d’Expédition démarre replié à chaque lancement, même si sa fenêtre était ouverte à la fermeture d’ExileCenter.
-- La flèche en haut à gauche reste visible sur le cadre du panneau ouvert. Cliquez dessus pour retrouver la barre compacte, avec ou sans détonateur détecté.
-- La position, les dimensions enregistrées et le raccourci de calcul d’itinéraire sont conservés.
+- Le Radar actualise les noms et les trajets de quête quand l’identifiant de la zone arrive après le chargement du terrain.
+- Si l’identifiant manque ou reste celui d’une zone de campagne précédente, le Radar peut retrouver la zone grâce à au moins deux repères de terrain concordants. Il ignore les correspondances ambiguës.
+- Les outils de Renly sont reconnus dans les deux variantes de la forge du village d’Ogham. Les libellés personnalisés et les préférences d’affichage sont conservés.
