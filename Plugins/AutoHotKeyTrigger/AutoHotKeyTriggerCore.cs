@@ -270,8 +270,9 @@ namespace AutoHotKeyTrigger
         }
 
         private bool ShouldDeferToAutoPot(Rule rule) =>
-            this.Settings.CurrentProfile == DefaultProfileName && rule.IsDefaultLifeFlask &&
-            Core.AutoPotHandlesLife?.Invoke() == true;
+            this.Settings.CurrentProfile == DefaultProfileName &&
+            ((rule.IsDefaultLifeFlask && Core.AutoPotHandlesLife?.Invoke() == true) ||
+             (rule.IsDefaultManaFlask && Core.AutoPotHandlesMana?.Invoke() == true));
 
         /// <summary>
         ///     Discovery helper: once per second, scans nearby Unique/boss monsters and logs any

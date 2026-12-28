@@ -1,4 +1,4 @@
-ExileCenter 1.28.6
+ExileCenter 1.28.7
 
-- Après chaque chargement de zone, ExileCenter rétablit la superposition pour le Radar et les autres plugins, même lorsque PoE 2 conserve le focus. Cela couvre les actes, les interludes, les cartes de fin de jeu et les retours par portail.
-- Si la fenêtre perd son statut « toujours au premier plan », ExileCenter le rétablit pendant le jeu actif. Les réglages de visibilité, les positions et les raccourcis sont conservés.
+- Tant qu’AutoPot est activé, la règle ManaFlask d’origine du profil de départ d’AutoHotKeyTrigger cesse d’envoyer la touche 2, y compris en mode Vie seule ou lorsque le flacon de mana est décoché.
+- Si tu réactives le mana dans AutoPot, il utilise la touche et le seuil que tu as choisis. Si tu désactives entièrement AutoPot, la règle d’origine peut reprendre. Les règles personnalisées et les réglages de vie et de bouclier d’énergie sont conservés.

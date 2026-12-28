@@ -73,6 +73,9 @@ namespace ExileCenter
         /// <summary>Lets the default hotkey profile defer life flasks to the active AutoPot plugin.</summary>
         public static Func<bool>? AutoPotHandlesLife { get; set; }
 
+        /// <summary>AutoPot also owns the choice to play without a mana flask.</summary>
+        public static Func<bool>? AutoPotHandlesMana { get; set; }
+
         /// <summary>
         ///     Gets the cache for all the GGPK data with value type string.
         /// </summary>

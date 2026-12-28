@@ -53,6 +53,7 @@ namespace Autopot
         public override void OnDisable()
         {
             Core.AutoPotHandlesLife = null;
+            Core.AutoPotHandlesMana = null;
             ReleaseReturnControl();
             DisposeViGEm();
         }
@@ -70,6 +71,7 @@ namespace Autopot
 
             Core.AutoPotHandlesLife = () => Settings.EnableAutoPot && Settings.Key1Enabled &&
                 Settings.LogicMode is LogicMode.ManaAndLife or LogicMode.LifeOnly or LogicMode.HybridLifeEs or LogicMode.LifeEsMana;
+            Core.AutoPotHandlesMana = () => Settings.EnableAutoPot;
         }
 
         public override void SaveSettings()
